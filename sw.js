@@ -1,5 +1,13 @@
-const CACHE_NAME = "orbit-pantilt-v2";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "orbit-pantilt-v3";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./icon.svg",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./logo.png"
+];
 
 self.addEventListener("install", event => {
   event.waitUntil(

@@ -1,6 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="118" fill="#20231f"/>
-  <path d="M112 256a144 144 0 0 1 264.6-77.4M400 256a144 144 0 0 1-264.6 77.4" fill="none" stroke="#fffefa" stroke-width="30" stroke-linecap="round"/>
-  <path d="m341 126 43 56-68 4M171 386l-43-56 68-4" fill="none" stroke="#fffefa" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="256" cy="256" r="42" fill="#f16a3b"/>
+  <!-- Vertical Tilt orbit arc (back half + bottom loop) -->
+  <path d="M236 118c10-26 30-26 42 4" fill="none" stroke="#fffefa" stroke-width="14" stroke-linecap="round"/>
+  <path d="M224 344c10 74 44 82 64-10" fill="none" stroke="#fffefa" stroke-width="14" stroke-linecap="round"/>
+  <!-- Rounded robot head frame -->
+  <rect x="166" y="162" width="180" height="176" rx="40" fill="#262924" stroke="#fffefa" stroke-width="16"/>
+  <!-- Two glowing amber eyes + chin accent -->
+  <rect x="206" y="222" width="38" height="36" rx="10" fill="#f2a541"/>
+  <rect x="268" y="222" width="38" height="36" rx="10" fill="#f2a541"/>
+  <line x1="230" y1="304" x2="282" y2="304" stroke="#fffefa" stroke-width="10" stroke-linecap="round"/>
+  <!-- Vertical Tilt front arc + top arrowhead -->
+  <path d="M276 162c22 46 22 132 0 176" fill="none" stroke="#fffefa" stroke-width="14" stroke-linecap="round"/>
+  <polygon points="282,138 264,122 292,114" fill="#fffefa"/>
+  <!-- Horizontal Pan orbit arc + arrowhead -->
+  <path d="M166 220c-78 16-94 64-20 82 54 14 148 16 206 4" fill="none" stroke="#f16a3b" stroke-width="15" stroke-linecap="round"/>
+  <path d="M352 222c72 14 82 54 22 72" fill="none" stroke="#f16a3b" stroke-width="15" stroke-linecap="round"/>
+  <polygon points="354,296 382,276 386,310" fill="#f16a3b"/>
 </svg>

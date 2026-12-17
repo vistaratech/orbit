@@ -7,9 +7,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Orbit">
+  <meta property="og:title" content="Orbit — 3D Pan &amp; Tilt Controller">
+  <meta property="og:description" content="Real-time 3D WebGL &amp; Arduino Uno pan/tilt controller with automatic KuttyBot reactions.">
+  <meta property="og:image" content="./logo.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-512.png">
   <title>Orbit — Pan &amp; Tilt Control</title>
   <style>
     :root {
@@ -476,9 +480,12 @@
       <div class="brand" aria-label="Orbit pan and tilt controller">
         <div class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none">
-            <path d="M4 12a8 8 0 0 1 14.7-4.3M20 12a8 8 0 0 1-14.7 4.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-            <path d="m16.7 4.8 2.4 3.1-3.8.2M7.3 19.2l-2.4-3.1 3.8-.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="12" cy="12" r="2.2" fill="#f16a3b"/>
+            <rect x="6.5" y="6.5" width="11" height="10.5" rx="2.8" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="9" y="10" width="2.2" height="2.2" rx=".6" fill="#f2a541"/>
+            <rect x="12.8" y="10" width="2.2" height="2.2" rx=".6" fill="#f2a541"/>
+            <path d="M6.5 11.2c-3.8.9-4.2 3.8.2 4.6 3.5.6 8.3.6 10.9-.2" stroke="#f16a3b" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M18.2 11c2.6.8 3 2.8.5 3.9" stroke="#f16a3b" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M12.7 6.5c1.2 2.9 1.2 7.5 0 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
           </svg>
         </div>
         <div><div class="brand-name">orbit</div><div class="brand-sub">Pan &amp; tilt controller</div></div>

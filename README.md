@@ -1,4 +1,8 @@
-# Orbit — 3D Pan & Tilt Controller (KuttyBot)
+<p align="center">
+  <img src="./logo.png" alt="Orbit — KuttyBot Logo" width="180" />
+</p>
+
+<h1 align="center">Orbit — 3D Pan & Tilt Controller (KuttyBot)</h1>
 
 An interactive **3D WebGL + Web Serial / WebUSB** controller for an Arduino Uno 2-axis phone stand (**KuttyBot**), built as a single-page installable **PWA** for desktop and mobile.
 
@@ -103,7 +107,10 @@ orbit/
 │   └── uno_pan_tilt_firmware.ino        # Arduino Uno serial parser & Servo controller (D5 Pan, D2 Tilt)
 ├── manifest.webmanifest                 # PWA install manifest
 ├── sw.js                                # Network-first Service Worker for offline PWA support
-├── icon.svg                             # App icon
+├── logo.png                             # High-res Orbit KuttyBot emblem
+├── icon.svg                             # Vector app icon
+├── icon-192.png                         # PWA icon (192x192)
+├── icon-512.png                         # PWA / Apple touch icon (512x512)
 ├── vercel.json                          # Cache & MIME headers for Vercel static deployment
 ├── image.png                            # KuttyBot 3D stand assembly & filament diagram
 └── .gitignore
