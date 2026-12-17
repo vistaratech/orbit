@@ -1,0 +1,2361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4ef">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Orbit">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <title>Orbit — Pan &amp; Tilt Control</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f4ef;
+      --card: #fffefa;
+      --ink: #20231f;
+      --muted: #81847d;
+      --line: #e8e7df;
+      --orange: #f16a3b;
+      --orange-soft: #fff0e9;
+      --green: #29876b;
+      --shadow: 0 16px 50px rgba(37, 39, 31, .055);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 300px;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 86% 9%, rgba(245, 196, 159, .16), transparent 28rem),
+        var(--paper);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .shell { max-width: 1180px; margin: 0 auto; padding: 24px 36px 32px; }
+
+    .topbar {
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+    .brand-mark {
+      width: 38px; height: 38px; flex: 0 0 auto;
+      display: grid; place-items: center;
+      border-radius: 12px;
+      background: var(--ink);
+      color: #fffefa;
+    }
+    .brand-mark svg { width: 21px; height: 21px; }
+    .brand-name { font-size: 15px; font-weight: 750; letter-spacing: -.04em; }
+    .brand-sub { margin-top: 2px; color: var(--muted); font-size: 10px; letter-spacing: .13em; text-transform: uppercase; white-space: nowrap; }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .install-button {
+      display: none;
+      align-items: center; gap: 6px;
+      min-height: 36px; padding: 0 13px;
+      border: 1px solid #f1c6b5; border-radius: 999px;
+      background: var(--orange-soft); color: #a74b2c;
+      cursor: pointer; font-size: 11px; font-weight: 700;
+      transition: background .16s ease;
+    }
+    .install-button.is-visible { display: inline-flex; }
+    .install-button:hover { background: #ffe6d9; }
+
+    .connection {
+      display: flex; align-items: center; gap: 12px;
+      padding: 5px 5px 5px 13px;
+      border: 1px solid var(--line); border-radius: 999px;
+      background: rgba(255, 254, 250, .85);
+    }
+
+    .connection-state { display: flex; align-items: center; gap: 7px; color: #63665f; font-size: 12px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #b7b9b2; flex: 0 0 auto; }
+    .connection.is-connected .status-dot { background: var(--green); box-shadow: 0 0 0 3px rgba(41, 135, 107, .12); }
+    .connection.is-error .status-dot { background: #c94f35; }
+
+    .connect-button {
+      min-height: 34px; padding: 0 15px;
+      border: 0; border-radius: 999px;
+      background: var(--ink); color: #fffefa;
+      cursor: pointer; font-size: 12px; font-weight: 650;
+      transition: transform .18s ease, background .18s ease;
+    }
+    .connect-button:hover:not(:disabled) { transform: translateY(-1px); background: #383b35; }
+    .connect-button:disabled { cursor: not-allowed; opacity: .48; }
+
+    .eyebrow { color: var(--orange); font-size: 10px; font-weight: 750; letter-spacing: .18em; text-transform: uppercase; }
+    .intro { margin-bottom: 22px; }
+    h1 { margin: 8px 0 6px; font-size: clamp(28px, 3.8vw, 40px); letter-spacing: -.06em; line-height: 1.08; }
+    .intro p { max-width: 540px; margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.14fr) minmax(340px, .86fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .controls-column { display: grid; gap: 12px; }
+
+    .card, .preview-card, .console-card {
+      border: 1px solid rgba(226, 225, 216, .85);
+      border-radius: 18px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 5px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255, 254, 250, .82);
+    }
+    .tab-button {
+      min-height: 36px; padding: 6px 10px;
+      border: 0; border-radius: 10px;
+      background: transparent; color: var(--muted);
+      cursor: pointer; font-size: 12px; font-weight: 650;
+      transition: background .16s ease, color .16s ease;
+    }
+    .tab-button:hover { color: var(--ink); }
+    .tab-button.is-active { background: var(--ink); color: #fffefa; }
+
+    .tab-panel { display: none; gap: 12px; }
+    .tab-panel.is-active { display: grid; }
+
+    .control-card { padding: 19px 22px 17px; }
+    .control-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+    .control-title { display: flex; align-items: center; gap: 11px; }
+    .axis-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: var(--orange-soft); color: var(--orange); flex: 0 0 auto; }
+    .axis-icon svg { width: 17px; height: 17px; }
+    .axis-name { font-size: 14px; font-weight: 700; }
+    .axis-pin { margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .angle-readout { display: flex; align-items: baseline; gap: 3px; font-variant-numeric: tabular-nums; }
+    .angle-value { font-size: 26px; font-weight: 700; letter-spacing: -.06em; }
+    .angle-unit { color: var(--muted); font-size: 12px; }
+
+    .range-wrap { padding: 18px 4px 4px; }
+    input[type="range"] {
+      width: 100%; height: 6px; display: block; appearance: none;
+      border-radius: 99px;
+      background: linear-gradient(to right, var(--orange) 0%, var(--orange) var(--progress, 50%), #e9e8e1 var(--progress, 50%), #e9e8e1 100%);
+      cursor: pointer; outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      width: 20px; height: 20px; appearance: none;
+      border: 3px solid #fffefa; border-radius: 50%;
+      background: var(--orange); box-shadow: 0 1px 6px rgba(33, 35, 29, .26);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 14px; height: 14px; border: 3px solid #fffefa; border-radius: 50%;
+      background: var(--orange); box-shadow: 0 1px 6px rgba(33, 35, 29, .26);
+    }
+    input[type="range"]:disabled { cursor: not-allowed; opacity: .58; }
+    .range-labels { display: flex; justify-content: space-between; margin-top: 9px; color: #9a9c96; font-size: 10px; font-variant-numeric: tabular-nums; }
+
+    .step-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .step-hint { color: #969891; font-size: 11px; }
+    .stepper { display: flex; gap: 7px; }
+    .step-button {
+      min-width: 44px; height: 34px; padding: 0 9px;
+      border: 1px solid var(--line); border-radius: 9px;
+      background: #fffefa; color: #555850; cursor: pointer;
+      font-size: 13px; font-weight: 650;
+      transition: border-color .16s ease, background .16s ease;
+    }
+    .step-button:hover:not(:disabled) { border-color: #efb69f; background: #fff7f2; }
+    .step-button:disabled { cursor: not-allowed; opacity: .42; }
+
+    /* 2D Joystick + Speed bar */
+    .joy-card {
+      padding: 16px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      flex-wrap: wrap;
+    }
+    .joy-meta { flex: 1 1 180px; min-width: 0; }
+    .joy-title { font-size: 13px; font-weight: 700; }
+    .joy-sub { margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .speed-group { margin-top: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .speed-label { color: #8c8f87; font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; margin-right: 2px; }
+    .mini-pill {
+      height: 28px; padding: 0 10px;
+      border: 1px solid var(--line); border-radius: 999px;
+      background: #fffefa; color: #5f625a; cursor: pointer;
+      font-size: 11px; font-weight: 650;
+      transition: border-color .15s ease, background .15s ease, color .15s ease;
+    }
+    .mini-pill:hover { border-color: #d7d5ca; color: var(--ink); }
+    .mini-pill.is-active { border-color: #efb69f; background: var(--orange-soft); color: #a74b2c; }
+
+    .joystick-pad {
+      position: relative;
+      width: 146px; height: 146px; flex: 0 0 auto;
+      border-radius: 50%;
+      border: 1px solid #e2dfd4;
+      background:
+        radial-gradient(circle at center, rgba(241, 106, 59, .08) 0%, rgba(241, 106, 59, 0) 64%),
+        #fbfaf5;
+      box-shadow: inset 0 2px 8px rgba(32, 35, 31, .05);
+      touch-action: none;
+      cursor: grab;
+    }
+    .joystick-pad.is-dragging { cursor: grabbing; border-color: #efb69f; }
+    .joystick-pad::before, .joystick-pad::after {
+      content: ""; position: absolute; background: #eae7dc; pointer-events: none;
+    }
+    .joystick-pad::before { left: 16px; right: 16px; top: 50%; height: 1px; }
+    .joystick-pad::after { top: 16px; bottom: 16px; left: 50%; width: 1px; }
+    .joystick-dir {
+      position: absolute; font-size: 8px; font-weight: 700; letter-spacing: .08em;
+      color: #a9aba4; pointer-events: none;
+    }
+    .joystick-dir.up { top: 7px; left: 50%; transform: translateX(-50%); }
+    .joystick-dir.down { bottom: 7px; left: 50%; transform: translateX(-50%); }
+    .joystick-dir.left { left: 8px; top: 50%; transform: translateY(-50%); }
+    .joystick-dir.right { right: 8px; top: 50%; transform: translateY(-50%); }
+    .joystick-knob {
+      position: absolute; left: 50%; top: 50%;
+      width: 34px; height: 34px; border-radius: 50%;
+      background: var(--orange);
+      border: 3px solid #fffefa;
+      box-shadow: 0 4px 12px rgba(241, 106, 59, .35);
+      transform: translate(calc(-50% + var(--jx, 0px)), calc(-50% + var(--jy, 0px)));
+      pointer-events: none;
+    }
+
+    /* Reactions & Automation */
+    .section-card { padding: 18px 20px; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .section-title { font-size: 13px; font-weight: 700; }
+    .section-note { color: var(--muted); font-size: 11px; }
+
+    .reaction-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .reaction-btn {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+      padding: 11px 12px;
+      border: 1px solid var(--line); border-radius: 12px;
+      background: #fffefa; cursor: pointer; text-align: left;
+      transition: border-color .15s ease, background .15s ease, transform .15s ease;
+    }
+    .reaction-btn:hover { border-color: #efb69f; background: #fff9f5; transform: translateY(-1px); }
+    .reaction-btn.is-running { border-color: var(--orange); background: var(--orange-soft); }
+    .reaction-emoji { font-size: 16px; line-height: 1.2; }
+    .reaction-name { font-size: 12px; font-weight: 700; color: var(--ink); }
+    .reaction-desc { font-size: 10px; color: var(--muted); }
+
+    .toggle-list { display: grid; gap: 10px; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--line); border-radius: 13px; background: #fcfbf7;
+    }
+    .toggle-info { min-width: 0; }
+    .toggle-name { font-size: 12.5px; font-weight: 700; }
+    .toggle-desc { margin-top: 2px; font-size: 11px; color: var(--muted); }
+
+    .switch-btn {
+      min-width: 66px; height: 32px; padding: 0 12px;
+      border: 1px solid var(--line); border-radius: 999px;
+      background: #fffefa; color: #61645c; cursor: pointer;
+      font-size: 11px; font-weight: 700;
+      transition: all .16s ease;
+    }
+    .switch-btn.is-on { border-color: #29876b; background: #eef8f3; color: var(--green); }
+
+    /* Presets & Sensors */
+    .preset-form { display: flex; gap: 8px; margin-bottom: 12px; }
+    .preset-input {
+      flex: 1; min-width: 0; height: 36px; padding: 0 12px;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: #fcfbf7; color: var(--ink); font-size: 12px;
+    }
+    .preset-save-btn {
+      height: 36px; padding: 0 14px;
+      border: 1px solid #f1c6b5; border-radius: 10px;
+      background: var(--orange-soft); color: #a74b2c;
+      cursor: pointer; font-size: 12px; font-weight: 700; white-space: nowrap;
+    }
+    .preset-save-btn:hover { background: #ffe6d9; }
+
+    .preset-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .preset-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px;
+      border: 1px solid var(--line); border-radius: 999px;
+      background: #fffefa; font-size: 11px; font-weight: 650;
+    }
+    .preset-apply {
+      border: 0; background: transparent; padding: 0; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .preset-coords { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+    .preset-del {
+      border: 0; background: transparent; color: #a3a59e; cursor: pointer;
+      padding: 0 2px; font-size: 13px; line-height: 1;
+    }
+    .preset-del:hover { color: #bd4d35; }
+
+    .sensor-meter {
+      margin-top: 8px; height: 6px; border-radius: 99px; background: #e8e7df; overflow: hidden;
+    }
+    .sensor-fill {
+      height: 100%; width: 0%; background: var(--orange);
+      transition: width .06s linear;
+    }
+    .cam-wrap {
+      margin-top: 10px; display: none; align-items: center; gap: 12px;
+    }
+    .cam-wrap.is-visible { display: flex; }
+    .cam-preview {
+      width: 96px; height: 72px; border-radius: 10px;
+      border: 1px solid var(--line); background: #20231f;
+      object-fit: cover; transform: scaleX(-1);
+    }
+
+    .action-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 4px 2px;
+    }
+    .action-caption { color: var(--muted); font-size: 12px; }
+    .action-buttons { display: flex; align-items: center; gap: 8px; }
+    .stop-button {
+      display: none; min-height: 40px; padding: 0 14px;
+      border: 1px solid #e4b5ab; border-radius: 11px;
+      background: #fdf0ed; color: #bd4d35;
+      cursor: pointer; font-size: 12px; font-weight: 700;
+    }
+    .stop-button.is-visible { display: inline-flex; align-items: center; }
+    .center-button {
+      display: inline-flex; align-items: center; gap: 8px;
+      min-height: 40px; padding: 0 16px;
+      border: 1px solid #f1c6b5; border-radius: 11px;
+      background: var(--orange-soft); color: #a74b2c;
+      cursor: pointer; font-size: 12px; font-weight: 700;
+      transition: background .16s ease;
+    }
+    .center-button:hover:not(:disabled) { background: #ffe6d9; }
+    .center-button:disabled { cursor: not-allowed; opacity: .5; }
+    .center-button svg { width: 15px; height: 15px; }
+
+    /* 3D Preview & Activity */
+    .side-stack { display: grid; grid-template-rows: minmax(340px, 1fr) auto; gap: 14px; }
+    .preview-card { position: relative; min-height: 355px; overflow: hidden; display: flex; flex-direction: column; }
+    .preview-top { position: relative; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 18px 20px 0; }
+    .preview-title { font-size: 13px; font-weight: 700; }
+    .preview-subtitle { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .preview-badges { display: flex; align-items: center; gap: 6px; }
+    .live-badge { display: flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; color: #84867f; font-size: 9px; font-weight: 700; letter-spacing: .1em; }
+    .live-badge::before { width: 5px; height: 5px; border-radius: 50%; background: #c4c6bf; content: ""; }
+    .is-connected .live-badge { color: var(--green); background: #f0f8f3; border-color: #d6ebde; }
+    .is-connected .live-badge::before { background: var(--green); }
+
+    .stage {
+      position: relative; flex: 1; min-height: 270px;
+      display: grid; place-items: center;
+      background-image: radial-gradient(#e9e6db 1px, transparent 1px);
+      background-size: 16px 16px;
+      mask-image: linear-gradient(to bottom, transparent 0, #000 8%, #000 94%, transparent 100%);
+      user-select: none;
+    }
+    .mount-canvas {
+      width: 100%; height: 100%; min-height: 270px;
+      display: block; touch-action: none; cursor: grab;
+    }
+    .mount-canvas.is-dragging { cursor: grabbing; }
+    .stage-hud {
+      position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 3;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      pointer-events: none;
+    }
+    .stage-pills { display: flex; align-items: center; gap: 4px; pointer-events: auto; }
+    .stage-pill {
+      height: 24px; padding: 0 8px;
+      border: 1px solid var(--line); border-radius: 999px;
+      background: rgba(255, 254, 250, .88); color: #696c64;
+      cursor: pointer; font-size: 10px; font-weight: 650;
+      backdrop-filter: blur(6px);
+      transition: border-color .15s ease, background .15s ease, color .15s ease;
+    }
+    .stage-pill:hover { border-color: #d7d5ca; color: var(--ink); }
+    .stage-pill.is-active { border-color: #efb69f; background: var(--orange-soft); color: #a74b2c; }
+    .stage-label {
+      padding: 4px 10px; border: 1px solid rgba(226, 225, 216, .85); border-radius: 999px;
+      background: rgba(255, 254, 250, .88); color: #6b6e66;
+      font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+    }
+    .stage-hint {
+      position: absolute; top: 6px; left: 20px; z-index: 2;
+      color: #9a9c95; font-size: 10px; pointer-events: none;
+    }
+
+    .console-card { padding: 14px 18px; box-shadow: none; }
+    .console-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .console-title { font-size: 11px; font-weight: 700; }
+    .serial-speed { color: #969891; font-size: 10px; }
+    .console-log { height: 56px; overflow: auto; color: #777a72; font: 10px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .log-line { display: flex; gap: 8px; }
+    .log-time { color: #b0b1aa; }
+    .log-line.error { color: #bd4d35; }
+    .log-line.success { color: var(--green); }
+
+    .footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      margin-top: 20px; color: #92948d; font-size: 10px;
+    }
+    .pin-note { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .pin-chip { padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255,254,250,.75); color: #696c64; font: 10px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .compat-note { text-align: right; }
+    button:focus-visible, input:focus-visible { outline: 3px solid rgba(241, 106, 59, .35); outline-offset: 2px; }
+
+    @media (max-width: 860px) {
+      .shell { padding: 16px 16px 26px; }
+      .topbar { margin-bottom: 16px; }
+      .intro { margin-bottom: 16px; }
+      .workspace { grid-template-columns: 1fr; gap: 14px; }
+      .side-stack { order: -1; grid-template-rows: auto; }
+      .preview-card { min-height: 295px; }
+      .stage, .mount-canvas { min-height: 230px; }
+    }
+    @media (max-width: 560px) {
+      .shell { padding: 12px 12px 24px; }
+      .brand-sub { display: none; }
+      .connection { gap: 7px; padding: 4px 4px 4px 10px; }
+      .connection-state { font-size: 0; }
+      .status-dot { width: 9px; height: 9px; }
+      .connect-button { min-height: 32px; padding: 0 12px; font-size: 11px; }
+      .install-button { min-height: 32px; padding: 0 10px; font-size: 11px; }
+      .eyebrow { display: none; }
+      h1 { font-size: 24px; margin: 0 0 4px; }
+      .intro p { font-size: 12px; }
+      .preview-card { min-height: 270px; }
+      .stage, .mount-canvas { min-height: 210px; }
+      .stage-hint { display: none; }
+      .control-card { padding: 15px 15px 14px; }
+      .joy-card { padding: 14px 15px; justify-content: center; text-align: center; }
+      .speed-group { justify-content: center; }
+      .reaction-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .footer { align-items: flex-start; flex-direction: column; }
+      .compat-note { text-align: left; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand" aria-label="Orbit pan and tilt controller">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4 12a8 8 0 0 1 14.7-4.3M20 12a8 8 0 0 1-14.7 4.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="m16.7 4.8 2.4 3.1-3.8.2M7.3 19.2l-2.4-3.1 3.8-.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="2.2" fill="#f16a3b"/>
+          </svg>
+        </div>
+        <div><div class="brand-name">orbit</div><div class="brand-sub">Pan &amp; tilt controller</div></div>
+      </div>
+      <div class="top-actions">
+        <button class="install-button" id="installButton" type="button">Install App</button>
+        <div class="connection" id="connection">
+          <div class="connection-state" role="status" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="connectionText">Not connected</span>
+          </div>
+          <button class="connect-button" id="connectButton" type="button">Connect Uno</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="intro">
+      <div class="eyebrow">Two-axis motion</div>
+      <h1>Move with precision.</h1>
+      <p>Steer your KuttyBot stand live in 3D, trigger automatic bot reactions, or save quick positions.</p>
+    </section>
+
+    <section class="workspace" aria-label="Servo controls">
+      <div class="controls-column">
+        <div class="tab-bar" role="tablist" aria-label="Control sections">
+          <button class="tab-button is-active" type="button" role="tab" aria-selected="true" data-tab="manual">Controls</button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="reactions">Reactions</button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="smart">Presets &amp; AI</button>
+        </div>
+
+        <!-- TAB 1: Manual Controls -->
+        <div class="tab-panel is-active" id="tab-manual" role="tabpanel">
+          <article class="card control-card">
+            <div class="control-heading">
+              <div class="control-title">
+                <span class="axis-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none"><path d="M3 10h14M3 10l3-3M3 10l3 3M17 10l-3-3M17 10l-3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <div><div class="axis-name">Pan</div><div class="axis-pin">Left &amp; right · Servo 1 · D5</div></div>
+              </div>
+              <div class="angle-readout"><output class="angle-value" id="panValue" for="panSlider">90</output><span class="angle-unit">°</span></div>
+            </div>
+            <div class="range-wrap">
+              <input id="panSlider" aria-label="Pan angle" type="range" min="0" max="180" value="90" disabled>
+              <div class="range-labels"><span>0° · LEFT</span><span>90° · CENTER</span><span>180° · RIGHT</span></div>
+            </div>
+            <div class="step-row">
+              <span class="step-hint">Fine tune · 5° steps</span>
+              <div class="stepper">
+                <button class="step-button" type="button" data-axis="pan" data-step="-5" aria-label="Pan left 5 degrees" disabled>−5</button>
+                <button class="step-button" type="button" data-axis="pan" data-step="5" aria-label="Pan right 5 degrees" disabled>+5</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card control-card">
+            <div class="control-heading">
+              <div class="control-title">
+                <span class="axis-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none"><path d="M10 3v14M10 3 7 6M10 3l3 3M10 17l-3-3M10 17l3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <div><div class="axis-name">Tilt</div><div class="axis-pin">Up &amp; down · Servo 2 · D2</div></div>
+              </div>
+              <div class="angle-readout"><output class="angle-value" id="tiltValue" for="tiltSlider">90</output><span class="angle-unit">°</span></div>
+            </div>
+            <div class="range-wrap">
+              <input id="tiltSlider" aria-label="Tilt angle" type="range" min="60" max="120" value="90" disabled>
+              <div class="range-labels"><span>60° · DOWN</span><span>90° · CENTER</span><span>120° · UP</span></div>
+            </div>
+            <div class="step-row">
+              <span class="step-hint">60° down · 120° up</span>
+              <div class="stepper">
+                <button class="step-button" type="button" data-axis="tilt" data-step="-5" aria-label="Tilt down by 5 degrees toward 60 degrees" disabled>↓ 5</button>
+                <button class="step-button" type="button" data-axis="tilt" data-step="5" aria-label="Tilt up by 5 degrees toward 120 degrees" disabled>↑ 5</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card joy-card">
+            <div class="joy-meta">
+              <div class="joy-title">2D Touch Joystick</div>
+              <div class="joy-sub">Drag inside the pad with one thumb to steer Pan &amp; Tilt together in real time.</div>
+              <div class="speed-group" role="group" aria-label="Preset motion speed">
+                <span class="speed-label">Speed</span>
+                <button class="mini-pill" type="button" data-speed="0">Instant</button>
+                <button class="mini-pill is-active" type="button" data-speed="360">Smooth</button>
+                <button class="mini-pill" type="button" data-speed="850">Cinematic</button>
+              </div>
+            </div>
+            <div class="joystick-pad" id="joystickPad" role="application" aria-label="2D Pan and Tilt joystick">
+              <span class="joystick-dir up">UP</span>
+              <span class="joystick-dir down">DOWN</span>
+              <span class="joystick-dir left">L</span>
+              <span class="joystick-dir right">R</span>
+              <div class="joystick-knob" id="joystickKnob"></div>
+            </div>
+          </article>
+        </div>
+
+        <!-- TAB 2: Automatic Reactions -->
+        <div class="tab-panel" id="tab-reactions" role="tabpanel">
+          <article class="card section-card">
+            <div class="section-head">
+              <div class="section-title">Expressive Reactions</div>
+              <span class="section-note" id="reactionStatus">Ready</span>
+            </div>
+            <div class="reaction-grid">
+              <button class="reaction-btn" type="button" data-reaction="nod">
+                <span class="reaction-emoji">🙂</span>
+                <span class="reaction-name">Nod Yes</span>
+                <span class="reaction-desc">Double agreement</span>
+              </button>
+              <button class="reaction-btn" type="button" data-reaction="shake">
+                <span class="reaction-emoji">🙅</span>
+                <span class="reaction-name">Shake No</span>
+                <span class="reaction-desc">Quick head shake</span>
+              </button>
+              <button class="reaction-btn" type="button" data-reaction="curious">
+                <span class="reaction-emoji">🤔</span>
+                <span class="reaction-name">Curious</span>
+                <span class="reaction-desc">Peek &amp; head tilt</span>
+              </button>
+              <button class="reaction-btn" type="button" data-reaction="scan">
+                <span class="reaction-emoji">👀</span>
+                <span class="reaction-name">Look Around</span>
+                <span class="reaction-desc">Scan the room</span>
+              </button>
+              <button class="reaction-btn" type="button" data-reaction="happy">
+                <span class="reaction-emoji">✨</span>
+                <span class="reaction-name">Happy</span>
+                <span class="reaction-desc">Excited wiggle</span>
+              </button>
+              <button class="reaction-btn" type="button" data-reaction="sleep">
+                <span class="reaction-emoji">😴</span>
+                <span class="reaction-name">Sleep</span>
+                <span class="reaction-desc">Head down &amp; nap</span>
+              </button>
+            </div>
+          </article>
+
+          <article class="card section-card">
+            <div class="section-head">
+              <div class="section-title">Autonomous Modes</div>
+              <span class="section-note">Runs on 3D &amp; Uno</span>
+            </div>
+            <div class="toggle-list">
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-name">Auto Alive (Idle Mode)</div>
+                  <div class="toggle-desc">Gently glances around &amp; blinks when idle.</div>
+                </div>
+                <button class="switch-btn" id="aliveToggle" type="button" aria-pressed="false">Off</button>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-name">Auto Patrol (Sweep)</div>
+                  <div class="toggle-desc">Smooth continuous sweep across 30° – 150°.</div>
+                </div>
+                <button class="switch-btn" id="patrolToggle" type="button" aria-pressed="false">Off</button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- TAB 3: Presets & Sensors -->
+        <div class="tab-panel" id="tab-smart" role="tabpanel">
+          <article class="card section-card">
+            <div class="section-head">
+              <div class="section-title">Saved Angle Presets</div>
+              <span class="section-note">Tap to jump smoothly</span>
+            </div>
+            <form class="preset-form" id="presetForm">
+              <input class="preset-input" id="presetNameInput" type="text" maxlength="18" placeholder="Preset name (e.g. Desk)">
+              <button class="preset-save-btn" type="submit">+ Save current</button>
+            </form>
+            <div class="preset-grid" id="presetGrid"></div>
+          </article>
+
+          <article class="card section-card">
+            <div class="section-head">
+              <div class="section-title">Sensor Auto-Reactions</div>
+              <span class="section-note">Uses device mic / camera</span>
+            </div>
+            <div class="toggle-list">
+              <div class="toggle-row" style="display:block;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                  <div class="toggle-info">
+                    <div class="toggle-name">Sound / Clap Reaction</div>
+                    <div class="toggle-desc">Perks up and reacts when you clap or speak nearby.</div>
+                  </div>
+                  <button class="switch-btn" id="soundToggle" type="button" aria-pressed="false">Off</button>
+                </div>
+                <div class="sensor-meter"><div class="sensor-fill" id="soundFill"></div></div>
+              </div>
+
+              <div class="toggle-row" style="display:block;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                  <div class="toggle-info">
+                    <div class="toggle-name">Camera Motion Follow</div>
+                    <div class="toggle-desc">Tracks movement in camera view and steers Pan/Tilt.</div>
+                  </div>
+                  <button class="switch-btn" id="cameraToggle" type="button" aria-pressed="false">Off</button>
+                </div>
+                <div class="cam-wrap" id="camWrap">
+                  <video class="cam-preview" id="camVideo" playsinline muted></video>
+                  <div class="toggle-desc" id="camStatus">Looking for motion…</div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="action-row">
+          <span class="action-caption" id="shortcutCaption">Center at 90° · Keys: Arrows / WASD / Space</span>
+          <div class="action-buttons">
+            <button class="stop-button" id="stopButton" type="button">Stop auto</button>
+            <button class="center-button" id="centerButton" type="button">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4v4h4M4.8 8a6 6 0 1 1-.2 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Center both
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="side-stack">
+        <section class="preview-card" id="previewCard" aria-label="Live 3D mount preview">
+          <div class="preview-top">
+            <div><div class="preview-title">3D Mount preview</div><div class="preview-subtitle">Live KuttyBot model · drag to steer</div></div>
+            <div class="preview-badges">
+              <button class="stage-pill is-active" id="dragModeButton" type="button" title="Toggle between steering servos and orbiting camera">Steer</button>
+              <span class="live-badge">LIVE</span>
+            </div>
+          </div>
+          <div class="stage" id="previewStage">
+            <span class="stage-hint" id="stageHint">Drag model to move servos · Right-drag to orbit</span>
+            <canvas class="mount-canvas" id="mountCanvas" aria-label="Interactive 3D pan and tilt mount"></canvas>
+            <div class="stage-hud">
+              <div class="stage-pills" role="group" aria-label="Camera angles">
+                <button class="stage-pill is-active" type="button" data-view="iso">3/4</button>
+                <button class="stage-pill" type="button" data-view="front">Front</button>
+                <button class="stage-pill" type="button" data-view="side">Side</button>
+                <button class="stage-pill" type="button" data-view="back">Back</button>
+              </div>
+              <span class="stage-label">Pan <span id="previewPan">90°</span> · Tilt <span id="previewTilt">90°</span></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="console-card" aria-label="Serial activity">
+          <div class="console-head"><span class="console-title">Activity</span><span class="serial-speed" id="transportLabel">Serial · 9600 baud</span></div>
+          <div class="console-log" id="consoleLog" role="log" aria-live="polite" aria-relevant="additions">
+            <div class="log-line"><span class="log-time">--:--:--</span><span>Ready to connect to your Uno.</span></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="pin-note"><span>Wiring</span><span class="pin-chip">PAN → D5</span><span class="pin-chip">TILT → D2</span></div>
+      <div class="compat-note" id="compatNote">Desktop Chrome/Edge (Web Serial) or Android Chrome OTG (WebUSB) over localhost/HTTPS.</div>
+    </footer>
+  </main>
+
+  <script>
+    const connectButton = document.getElementById("connectButton");
+    const installButton = document.getElementById("installButton");
+    const connection = document.getElementById("connection");
+    const connectionText = document.getElementById("connectionText");
+    const previewCard = document.getElementById("previewCard");
+    const centerButton = document.getElementById("centerButton");
+    const stopButton = document.getElementById("stopButton");
+    const panSlider = document.getElementById("panSlider");
+    const tiltSlider = document.getElementById("tiltSlider");
+    const joystickPad = document.getElementById("joystickPad");
+    const joystickKnob = document.getElementById("joystickKnob");
+    const mountCanvas = document.getElementById("mountCanvas");
+    const dragModeButton = document.getElementById("dragModeButton");
+    const stageHint = document.getElementById("stageHint");
+    const reactionStatus = document.getElementById("reactionStatus");
+    const aliveToggle = document.getElementById("aliveToggle");
+    const patrolToggle = document.getElementById("patrolToggle");
+    const soundToggle = document.getElementById("soundToggle");
+    const soundFill = document.getElementById("soundFill");
+    const cameraToggle = document.getElementById("cameraToggle");
+    const camWrap = document.getElementById("camWrap");
+    const camVideo = document.getElementById("camVideo");
+    const camStatus = document.getElementById("camStatus");
+    const presetForm = document.getElementById("presetForm");
+    const presetNameInput = document.getElementById("presetNameInput");
+    const presetGrid = document.getElementById("presetGrid");
+    const transportLabel = document.getElementById("transportLabel");
+    const consoleLog = document.getElementById("consoleLog");
+    const compatNote = document.getElementById("compatNote");
+    const viewButtons = Array.from(document.querySelectorAll("[data-view]"));
+    const tabButtons = Array.from(document.querySelectorAll("[data-tab]"));
+    const tabPanels = Array.from(document.querySelectorAll(".tab-panel"));
+    const speedButtons = Array.from(document.querySelectorAll("[data-speed]"));
+    const reactionButtons = Array.from(document.querySelectorAll("[data-reaction]"));
+    const textEncoder = new TextEncoder();
+
+    const MIN_SEND_INTERVAL_MS = 22;
+    const PRESETS_KEY = "orbit_presets_v1";
+    const DEFAULT_PRESETS = [
+      { id: "center", name: "Center", pan: 90, tilt: 90, builtin: true },
+      { id: "desk", name: "Desk", pan: 90, tilt: 72, builtin: true },
+      { id: "high", name: "High", pan: 90, tilt: 114, builtin: true },
+      { id: "left", name: "Left", pan: 35, tilt: 95, builtin: true },
+      { id: "right", name: "Right", pan: 145, tilt: 95, builtin: true }
+    ];
+    const VIEW_PRESETS = {
+      iso: { azimuth: 0.46, elevation: 0.30, dist: 3.55 },
+      front: { azimuth: 0.0, elevation: 0.14, dist: 3.45 },
+      side: { azimuth: 1.42, elevation: 0.22, dist: 3.55 },
+      back: { azimuth: 2.74, elevation: 0.32, dist: 3.55 }
+    };
+
+    let transport = null; // { kind: "serial" | "usb", writeBytes, close }
+    let writeQueue = Promise.resolve();
+    let isConnected = false;
+
+    let desiredPan = 90;
+    let desiredTilt = 90;
+    let lastSentPan = null;
+    let lastSentTilt = null;
+    let isSending = false;
+    let lastSendTime = 0;
+    let sendTimer = null;
+
+    let dragMode = "steer";
+    let motionDurationMs = 360;
+    let visualPan = 90;
+    let visualTilt = 90;
+    let targetPan = 90;
+    let targetTilt = 90;
+    let instantVisual = true;
+
+    let camAzimuth = VIEW_PRESETS.iso.azimuth;
+    let camElevation = VIEW_PRESETS.iso.elevation;
+    let camDist = VIEW_PRESETS.iso.dist;
+    let targetAzimuth = camAzimuth;
+    let targetElevation = camElevation;
+    let targetDist = camDist;
+
+    let eyeState = { lx: 1, ly: 1, rx: 1, ry: 1 };
+    let eyeExpression = "normal";
+    let blinkScale = 1;
+    let nextBlinkAt = performance.now() + 2600;
+
+    let activeTweenId = null;
+    let activeReactionToken = 0;
+    let runningReaction = null;
+    let aliveEnabled = false;
+    let aliveTimer = null;
+    let lastUserActionAt = performance.now();
+    let patrolEnabled = false;
+    let patrolRaf = null;
+    let patrolStartAt = 0;
+
+    let deferredPrompt = null;
+
+    function addLog(message, kind = "") {
+      const line = document.createElement("div");
+      line.className = `log-line ${kind}`.trim();
+      const time = document.createElement("span");
+      time.className = "log-time";
+      time.textContent = new Date().toLocaleTimeString([], { hour12: false });
+      const text = document.createElement("span");
+      text.textContent = message;
+      line.append(time, text);
+      consoleLog.append(line);
+      while (consoleLog.children.length > 14) consoleLog.firstElementChild.remove();
+      consoleLog.scrollTop = consoleLog.scrollHeight;
+    }
+
+    function markUserInteraction() {
+      lastUserActionAt = performance.now();
+    }
+
+    function updateStageHint() {
+      if (dragMode === "orbit") {
+        stageHint.textContent = "Drag to orbit 3D view · Scroll to zoom";
+      } else if (isConnected) {
+        stageHint.textContent = "Drag model to move servos live · Right-drag to orbit";
+      } else {
+        stageHint.textContent = "Drag model to preview · Right-drag to orbit · Connect Uno for live motion";
+      }
+    }
+
+    function setConnection(connected, message, error = false) {
+      isConnected = connected;
+      connection.classList.toggle("is-connected", connected);
+      connection.classList.toggle("is-error", error);
+      previewCard.classList.toggle("is-connected", connected);
+      connectionText.textContent = message;
+      connectButton.textContent = connected ? "Disconnect" : "Connect Uno";
+      panSlider.disabled = !connected;
+      tiltSlider.disabled = !connected;
+      document.querySelectorAll(".step-button").forEach(button => { button.disabled = !connected; });
+      if (!connected) {
+        clearTimeout(sendTimer);
+        sendTimer = null;
+        lastSentPan = null;
+        lastSentTilt = null;
+      }
+      updateStageHint();
+    }
+
+    function setRangeProgress(slider) {
+      const min = Number(slider.min);
+      const max = Number(slider.max);
+      const percent = ((Number(slider.value) - min) / (max - min)) * 100;
+      slider.style.setProperty("--progress", `${percent}%`);
+    }
+
+    function updateJoystickVisual(pan, tilt) {
+      const padRadius = Math.max(40, (joystickPad.clientWidth - 40) / 2);
+      const nx = (pan - 90) / 90;
+      const ny = (90 - tilt) / 30;
+      joystickKnob.style.setProperty("--jx", `${(nx * padRadius).toFixed(1)}px`);
+      joystickKnob.style.setProperty("--jy", `${(ny * padRadius).toFixed(1)}px`);
+    }
+
+    function updatePreview(immediate = false) {
+      const pan = Math.max(0, Math.min(180, Math.round(Number(panSlider.value))));
+      const tilt = Math.max(60, Math.min(120, Math.round(Number(tiltSlider.value))));
+      desiredPan = pan;
+      desiredTilt = tilt;
+      targetPan = pan;
+      targetTilt = tilt;
+      if (immediate) {
+        visualPan = pan;
+        visualTilt = tilt;
+        instantVisual = true;
+      }
+      document.getElementById("panValue").value = pan;
+      document.getElementById("tiltValue").value = tilt;
+      document.getElementById("previewPan").textContent = `${pan}°`;
+      document.getElementById("previewTilt").textContent = `${tilt}°`;
+      setRangeProgress(panSlider);
+      setRangeProgress(tiltSlider);
+      updateJoystickVisual(pan, tilt);
+      requestDraw();
+    }
+
+    function setAxes(pan, tilt, sendNow = true) {
+      panSlider.value = String(Math.max(0, Math.min(180, Math.round(pan))));
+      tiltSlider.value = String(Math.max(60, Math.min(120, Math.round(tilt))));
+      updatePreview(true);
+      if (sendNow) flushServoSend();
+    }
+
+    function formatAxisCommand(axis, value) {
+      const angle = Number(value);
+      const servoAngle = axis === "tilt" ? 180 - angle : angle;
+      return `${axis.toUpperCase()} ${servoAngle}`;
+    }
+
+    async function sendCommand(command) {
+      if (!transport || !isConnected) return;
+      writeQueue = writeQueue.then(async () => {
+        if (!transport || !isConnected) return;
+        await transport.writeBytes(textEncoder.encode(`${command}\n`));
+        addLog(`→ ${command}`);
+      }).catch(error => {
+        addLog(`Send failed: ${error.message}`, "error");
+        setConnection(false, "Connection error", true);
+      });
+      await writeQueue;
+    }
+
+    function flushServoSend() {
+      if (!transport || !isConnected || isSending) return;
+      const panDirty = desiredPan !== lastSentPan;
+      const tiltDirty = desiredTilt !== lastSentTilt;
+      if (!panDirty && !tiltDirty) return;
+
+      const elapsed = performance.now() - lastSendTime;
+      if (elapsed < MIN_SEND_INTERVAL_MS) {
+        if (!sendTimer) {
+          sendTimer = setTimeout(() => {
+            sendTimer = null;
+            flushServoSend();
+          }, MIN_SEND_INTERVAL_MS - elapsed);
+        }
+        return;
+      }
+
+      clearTimeout(sendTimer);
+      sendTimer = null;
+
+      const commands = [];
+      if (panDirty) commands.push(formatAxisCommand("pan", desiredPan));
+      if (tiltDirty) commands.push(formatAxisCommand("tilt", desiredTilt));
+      lastSentPan = desiredPan;
+      lastSentTilt = desiredTilt;
+
+      const payload = `${commands.join("\n")}\n`;
+      isSending = true;
+      lastSendTime = performance.now();
+
+      writeQueue = writeQueue.then(async () => {
+        if (!transport || !isConnected) return;
+        await transport.writeBytes(textEncoder.encode(payload));
+        commands.forEach(cmd => addLog(`→ ${cmd}`));
+      }).catch(error => {
+        addLog(`Send failed: ${error.message}`, "error");
+        setConnection(false, "Connection error", true);
+      }).finally(() => {
+        isSending = false;
+        if (isConnected && (desiredPan !== lastSentPan || desiredTilt !== lastSentTilt)) {
+          flushServoSend();
+        }
+      });
+    }
+
+    // --- Smooth Motion & Reaction Engine ---
+    function stopAllAutomation(resetExpr = true) {
+      activeReactionToken++;
+      if (activeTweenId !== null) {
+        cancelAnimationFrame(activeTweenId);
+        activeTweenId = null;
+      }
+      runningReaction = null;
+      reactionButtons.forEach(b => b.classList.remove("is-running"));
+      if (patrolEnabled) setPatrolEnabled(false);
+      if (resetExpr) eyeExpression = "normal";
+      updateStopButton();
+      reactionStatus.textContent = "Ready";
+    }
+
+    function updateStopButton() {
+      const active = Boolean(runningReaction || patrolEnabled || aliveEnabled);
+      stopButton.classList.toggle("is-visible", active);
+    }
+
+    function moveSmoothTo(goalPan, goalTilt, durationMs) {
+      if (activeTweenId !== null) {
+        cancelAnimationFrame(activeTweenId);
+        activeTweenId = null;
+      }
+      const startPan = Number(panSlider.value);
+      const startTilt = Number(tiltSlider.value);
+      if (durationMs <= 0 || (startPan === goalPan && startTilt === goalTilt)) {
+        setAxes(goalPan, goalTilt, true);
+        return Promise.resolve();
+      }
+      return new Promise(resolve => {
+        const t0 = performance.now();
+        function step(now) {
+          const t = Math.min(1, (now - t0) / durationMs);
+          const ease = 0.5 - 0.5 * Math.cos(Math.PI * t);
+          setAxes(startPan + (goalPan - startPan) * ease, startTilt + (goalTilt - startTilt) * ease, true);
+          if (t < 1) {
+            activeTweenId = requestAnimationFrame(step);
+          } else {
+            activeTweenId = null;
+            resolve();
+          }
+        }
+        activeTweenId = requestAnimationFrame(step);
+      });
+    }
+
+    const REACTIONS = {
+      nod: {
+        label: "Nodding Yes",
+        expression: "happy",
+        steps: [
+          [90, 108, 220], [90, 74, 240], [90, 106, 240], [90, 76, 240], [90, 90, 260]
+        ]
+      },
+      shake: {
+        label: "Shaking No",
+        expression: "alert",
+        steps: [
+          [62, 92, 220], [118, 92, 260], [64, 92, 260], [116, 92, 260], [90, 90, 260]
+        ]
+      },
+      curious: {
+        label: "Curious Peek",
+        expression: "curious",
+        steps: [
+          [64, 104, 340], [64, 104, 380], [116, 82, 420], [116, 82, 340], [90, 90, 380]
+        ]
+      },
+      scan: {
+        label: "Looking Around",
+        expression: "alert",
+        steps: [
+          [32, 94, 480], [32, 108, 320], [148, 108, 720], [148, 82, 340], [90, 90, 480]
+        ]
+      },
+      happy: {
+        label: "Happy Dance",
+        expression: "happy",
+        steps: [
+          [75, 110, 190], [105, 112, 200], [75, 104, 200], [105, 114, 200], [90, 90, 280]
+        ]
+      },
+      sleep: {
+        label: "Sleepy",
+        expression: "sleep",
+        steps: [
+          [90, 74, 480], [92, 64, 650]
+        ]
+      }
+    };
+
+    async function runReaction(name) {
+      const def = REACTIONS[name];
+      if (!def) return;
+      markUserInteraction();
+      stopAllAutomation(false);
+      const token = ++activeReactionToken;
+      runningReaction = name;
+      eyeExpression = def.expression;
+      reactionStatus.textContent = def.label;
+      reactionButtons.forEach(b => b.classList.toggle("is-running", b.dataset.reaction === name));
+      updateStopButton();
+      requestDraw();
+
+      for (const [p, t, dur] of def.steps) {
+        if (token !== activeReactionToken) return;
+        await moveSmoothTo(p, t, dur);
+      }
+
+      if (token !== activeReactionToken) return;
+      runningReaction = null;
+      reactionButtons.forEach(b => b.classList.remove("is-running"));
+      if (name !== "sleep") eyeExpression = "normal";
+      reactionStatus.textContent = name === "sleep" ? "Sleeping" : "Ready";
+      updateStopButton();
+      requestDraw();
+    }
+
+    function setAliveEnabled(next) {
+      aliveEnabled = next;
+      aliveToggle.textContent = next ? "On" : "Off";
+      aliveToggle.classList.toggle("is-on", next);
+      aliveToggle.setAttribute("aria-pressed", String(next));
+      clearInterval(aliveTimer);
+      aliveTimer = null;
+      if (next) {
+        if (patrolEnabled) setPatrolEnabled(false);
+        aliveTimer = setInterval(() => {
+          if (!aliveEnabled || runningReaction || patrolEnabled || camTrackEnabled) return;
+          if (performance.now() - lastUserActionAt < 2200) return;
+          const p = 68 + Math.round(Math.random() * 44);
+          const t = 78 + Math.round(Math.random() * 26);
+          eyeExpression = Math.random() > 0.7 ? "curious" : "normal";
+          moveSmoothTo(p, t, 650);
+        }, 2800);
+      }
+      updateStopButton();
+    }
+
+    function setPatrolEnabled(next) {
+      patrolEnabled = next;
+      patrolToggle.textContent = next ? "On" : "Off";
+      patrolToggle.classList.toggle("is-on", next);
+      patrolToggle.setAttribute("aria-pressed", String(next));
+      if (patrolRaf !== null) {
+        cancelAnimationFrame(patrolRaf);
+        patrolRaf = null;
+      }
+      if (next) {
+        if (aliveEnabled) setAliveEnabled(false);
+        runningReaction = null;
+        activeReactionToken++;
+        reactionButtons.forEach(b => b.classList.remove("is-running"));
+        eyeExpression = "alert";
+        reactionStatus.textContent = "Patrolling";
+        patrolStartAt = performance.now();
+        function patrolTick(now) {
+          if (!patrolEnabled) return;
+          const sec = (now - patrolStartAt) / 1000;
+          const pan = 90 + Math.sin(sec * 0.85) * 58;
+          const tilt = 90 + Math.sin(sec * 1.7) * 8;
+          setAxes(pan, tilt, true);
+          patrolRaf = requestAnimationFrame(patrolTick);
+        }
+        patrolRaf = requestAnimationFrame(patrolTick);
+      } else {
+        eyeExpression = "normal";
+        reactionStatus.textContent = "Ready";
+      }
+      updateStopButton();
+    }
+
+    // --- Self-contained WebGL 3D KuttyBot Stand Renderer ---
+    function mat4Identity() {
+      const m = new Float32Array(16);
+      m[0] = m[5] = m[10] = m[15] = 1;
+      return m;
+    }
+
+    function mat4Mul(a, b) {
+      const out = new Float32Array(16);
+      for (let col = 0; col < 4; col++) {
+        const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
+        out[col * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+        out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+        out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+        out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+      }
+      return out;
+    }
+
+    function mat4Translate(x, y, z) {
+      const m = mat4Identity();
+      m[12] = x; m[13] = y; m[14] = z;
+      return m;
+    }
+
+    function mat4Scale(sx, sy, sz) {
+      const m = mat4Identity();
+      m[0] = sx; m[5] = sy; m[10] = sz;
+      return m;
+    }
+
+    function mat4RotateX(rad) {
+      const m = mat4Identity();
+      const c = Math.cos(rad), s = Math.sin(rad);
+      m[5] = c; m[6] = s; m[9] = -s; m[10] = c;
+      return m;
+    }
+
+    function mat4RotateY(rad) {
+      const m = mat4Identity();
+      const c = Math.cos(rad), s = Math.sin(rad);
+      m[0] = c; m[2] = -s; m[8] = s; m[10] = c;
+      return m;
+    }
+
+    function mat4Perspective(fovRad, aspect, near, far) {
+      const f = 1 / Math.tan(fovRad / 2);
+      const nf = 1 / (near - far);
+      const m = new Float32Array(16);
+      m[0] = f / aspect;
+      m[5] = f;
+      m[10] = (far + near) * nf;
+      m[11] = -1;
+      m[14] = 2 * far * near * nf;
+      return m;
+    }
+
+    function mat4LookAt(eye, target, up) {
+      let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+      const zLen = Math.hypot(zx, zy, zz) || 1;
+      zx /= zLen; zy /= zLen; zz /= zLen;
+
+      let xx = up[1] * zz - up[2] * zy;
+      let xy = up[2] * zx - up[0] * zz;
+      let xz = up[0] * zy - up[1] * zx;
+      const xLen = Math.hypot(xx, xy, xz) || 1;
+      xx /= xLen; xy /= xLen; xz /= xLen;
+
+      const yx = zy * xz - zz * xy;
+      const yy = zz * xx - zx * xz;
+      const yz = zx * xy - zy * xx;
+
+      const m = new Float32Array(16);
+      m[0] = xx; m[1] = yx; m[2] = zx; m[3] = 0;
+      m[4] = xy; m[5] = yy; m[6] = zy; m[7] = 0;
+      m[8] = xz; m[9] = yz; m[10] = zz; m[11] = 0;
+      m[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+      m[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+      m[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+      m[15] = 1;
+      return m;
+    }
+
+    function createMeshBuilder() {
+      const positions = [];
+      const normals = [];
+      const colors = [];
+
+      function pushVertex(p, n, c) {
+        positions.push(p[0], p[1], p[2]);
+        normals.push(n[0], n[1], n[2]);
+        colors.push(c[0], c[1], c[2]);
+      }
+
+      function pushTri(a, b, c, n, col) {
+        pushVertex(a, n, col);
+        pushVertex(b, n, col);
+        pushVertex(c, n, col);
+      }
+
+      function pushQuad(a, b, c, d, n, col) {
+        pushTri(a, b, c, n, col);
+        pushTri(a, c, d, n, col);
+      }
+
+      function faceNormal(a, b, c) {
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        const nx = uy * vz - uz * vy;
+        const ny = uz * vx - ux * vz;
+        const nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        return [nx / len, ny / len, nz / len];
+      }
+
+      function addBox(cx, cy, cz, sx, sy, sz, col) {
+        const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+        const x0 = cx - hx, x1 = cx + hx;
+        const y0 = cy - hy, y1 = cy + hy;
+        const z0 = cz - hz, z1 = cz + hz;
+        pushQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], col);
+        pushQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], col);
+        pushQuad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], col);
+        pushQuad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], col);
+        pushQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], col);
+        pushQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], col);
+      }
+
+      function addCylinderY(cx, cz, y0, y1, rBot, rTop, segs, col) {
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2;
+          const a1 = ((i + 1) / segs) * Math.PI * 2;
+          const c0 = Math.cos(a0), s0 = Math.sin(a0);
+          const c1 = Math.cos(a1), s1 = Math.sin(a1);
+          const b0 = [cx + rBot * c0, y0, cz + rBot * s0];
+          const b1 = [cx + rBot * c1, y0, cz + rBot * s1];
+          const t1 = [cx + rTop * c1, y1, cz + rTop * s1];
+          const t0 = [cx + rTop * c0, y1, cz + rTop * s0];
+          pushVertex(b0, [c0, 0, s0], col);
+          pushVertex(t0, [c0, 0, s0], col);
+          pushVertex(t1, [c1, 0, s1], col);
+          pushVertex(b0, [c0, 0, s0], col);
+          pushVertex(t1, [c1, 0, s1], col);
+          pushVertex(b1, [c1, 0, s1], col);
+          pushTri([cx, y1, cz], t1, t0, [0, 1, 0], col);
+          pushTri([cx, y0, cz], b0, b1, [0, -1, 0], col);
+        }
+      }
+
+      function addCylinderX(x0, x1, cy, cz, r, segs, col) {
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2;
+          const a1 = ((i + 1) / segs) * Math.PI * 2;
+          const c0 = Math.cos(a0), s0 = Math.sin(a0);
+          const c1 = Math.cos(a1), s1 = Math.sin(a1);
+          const l0 = [x0, cy + r * c0, cz + r * s0];
+          const l1 = [x0, cy + r * c1, cz + r * s1];
+          const r1 = [x1, cy + r * c1, cz + r * s1];
+          const r0 = [x1, cy + r * c0, cz + r * s0];
+          pushVertex(l0, [0, c0, s0], col);
+          pushVertex(r0, [0, c0, s0], col);
+          pushVertex(r1, [0, c1, s1], col);
+          pushVertex(l0, [0, c0, s0], col);
+          pushVertex(r1, [0, c1, s1], col);
+          pushVertex(l1, [0, c1, s1], col);
+          pushTri([x1, cy, cz], r0, r1, [1, 0, 0], col);
+          pushTri([x0, cy, cz], l1, l0, [-1, 0, 0], col);
+        }
+      }
+
+      function addFinArm(xCenter, width, zPivot, zFront, yPivotHalf, yFrontBot, yFrontTop, col) {
+        const x0 = xCenter - width / 2;
+        const x1 = xCenter + width / 2;
+        const p0 = [x0, -yPivotHalf, zPivot];
+        const p1 = [x0,  yPivotHalf, zPivot];
+        const p2 = [x0,  yFrontTop,  zFront];
+        const p3 = [x0,  yFrontBot,  zFront];
+        const q0 = [x1, -yPivotHalf, zPivot];
+        const q1 = [x1,  yPivotHalf, zPivot];
+        const q2 = [x1,  yFrontTop,  zFront];
+        const q3 = [x1,  yFrontBot,  zFront];
+
+        pushQuad(p0, p1, p2, p3, [-1, 0, 0], col);
+        pushQuad(q3, q2, q1, q0, [1, 0, 0], col);
+        pushQuad(p1, q1, q2, p2, faceNormal(p1, q1, q2), col);
+        pushQuad(p3, q3, q0, p0, faceNormal(p3, q3, q0), col);
+        pushQuad(p0, q0, q1, p1, [0, 0, -1], col);
+        pushQuad(p3, p2, q2, q3, [0, 0, 1], col);
+      }
+
+      function build(gl) {
+        const vCount = positions.length / 3;
+        const posBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+        const normBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+
+        const colBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(colors), gl.STATIC_DRAW);
+
+        return { posBuf, normBuf, colBuf, count: vCount };
+      }
+
+      return { addBox, addCylinderY, addCylinderX, addFinArm, build };
+    }
+
+    function initWebGL() {
+      const gl = mountCanvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true });
+      if (!gl) return null;
+
+      const vsSource = `
+        attribute vec3 aPos;
+        attribute vec3 aNorm;
+        attribute vec3 aCol;
+        uniform mat4 uProj;
+        uniform mat4 uView;
+        uniform mat4 uModel;
+        varying vec3 vNorm;
+        varying vec3 vCol;
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 world = uModel * vec4(aPos, 1.0);
+          vWorldPos = world.xyz;
+          vNorm = normalize(mat3(uModel) * aNorm);
+          vCol = aCol;
+          gl_Position = uProj * uView * world;
+        }
+      `;
+
+      const fsSource = `
+        precision mediump float;
+        varying vec3 vNorm;
+        varying vec3 vCol;
+        varying vec3 vWorldPos;
+        uniform vec3 uEye;
+        void main() {
+          vec3 N = normalize(vNorm);
+          if (!gl_FrontFacing) N = -N;
+          vec3 L1 = normalize(vec3(0.55, 0.85, 0.70));
+          vec3 L2 = normalize(vec3(-0.65, 0.35, -0.50));
+          vec3 V = normalize(uEye - vWorldPos);
+          vec3 H = normalize(L1 + V);
+
+          float hemi = 0.5 + 0.5 * N.y;
+          vec3 ambient = mix(vec3(0.32, 0.30, 0.28), vec3(0.50, 0.49, 0.46), hemi);
+          float diff1 = max(dot(N, L1), 0.0);
+          float diff2 = max(dot(N, L2), 0.0);
+          float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.14;
+
+          vec3 lit = vCol * (ambient + diff1 * 0.64 + diff2 * 0.22) + vec3(1.0, 0.98, 0.94) * spec;
+          gl_FragColor = vec4(clamp(lit, 0.0, 1.0), 1.0);
+        }
+      `;
+
+      function compileShader(type, src) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, src);
+        gl.compileShader(shader);
+        return shader;
+      }
+
+      const program = gl.createProgram();
+      gl.attachShader(program, compileShader(gl.VERTEX_SHADER, vsSource));
+      gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, fsSource));
+      gl.linkProgram(program);
+      gl.useProgram(program);
+
+      const attribs = {
+        pos: gl.getAttribLocation(program, "aPos"),
+        norm: gl.getAttribLocation(program, "aNorm"),
+        col: gl.getAttribLocation(program, "aCol")
+      };
+      const uniforms = {
+        proj: gl.getUniformLocation(program, "uProj"),
+        view: gl.getUniformLocation(program, "uView"),
+        model: gl.getUniformLocation(program, "uModel"),
+        eye: gl.getUniformLocation(program, "uEye")
+      };
+
+      const C = {
+        shadow: [0.84, 0.82, 0.76],
+        cream:  [0.86, 0.83, 0.74],
+        creamDark: [0.78, 0.75, 0.66],
+        hub:    [0.16, 0.17, 0.15],
+        orange: [0.95, 0.42, 0.23],
+        servo:  [0.15, 0.42, 0.88],
+        servoLite: [0.25, 0.52, 0.95],
+        metal:  [0.74, 0.76, 0.77],
+        horn:   [0.93, 0.92, 0.88],
+        phone:  [0.15, 0.16, 0.14],
+        screen: [0.10, 0.11, 0.10],
+        amber:  [0.95, 0.65, 0.24],
+        accent: [0.38, 0.40, 0.36]
+      };
+
+      const baseBuilder = createMeshBuilder();
+      baseBuilder.addCylinderY(0, 0, 0.00, 0.01, 0.90, 0.90, 44, C.shadow);
+      baseBuilder.addCylinderY(0, 0, 0.01, 0.34, 0.76, 0.76, 44, C.cream);
+      baseBuilder.addCylinderY(0, 0, 0.34, 0.37, 0.76, 0.72, 44, C.creamDark);
+      baseBuilder.addBox(0, 0.05, -0.74, 0.18, 0.09, 0.12, C.hub);
+
+      const panBuilder = createMeshBuilder();
+      panBuilder.addCylinderY(0, 0, 0.37, 0.46, 0.32, 0.32, 36, C.hub);
+      panBuilder.addBox(0, 0.49, -0.02, 0.34, 0.06, 0.44, C.orange);
+      [[-0.12, -0.18], [0.12, -0.18], [-0.12, 0.14], [0.12, 0.14]].forEach(([sx, sz]) => {
+        panBuilder.addCylinderY(sx, sz, 0.52, 0.54, 0.022, 0.022, 12, C.metal);
+      });
+      panBuilder.addBox(0, 0.81, -0.16, 0.24, 0.58, 0.14, C.orange);
+      panBuilder.addBox(0, 0.96, -0.02, 0.34, 0.06, 0.28, C.orange);
+      panBuilder.addBox(-0.145, 1.11, -0.02, 0.05, 0.24, 0.28, C.orange);
+      panBuilder.addBox( 0.145, 1.11, -0.02, 0.05, 0.24, 0.28, C.orange);
+      panBuilder.addBox(0, 1.11, -0.02, 0.24, 0.22, 0.22, C.servo);
+      panBuilder.addBox(0, 1.17, -0.02, 0.28, 0.04, 0.26, C.servoLite);
+      panBuilder.addCylinderX(-0.22, 0.22, 1.11, 0.00, 0.045, 18, C.servoLite);
+      panBuilder.addCylinderX(-0.235, -0.195, 1.11, 0.00, 0.075, 18, C.horn);
+      panBuilder.addCylinderX(0.18, 0.23, 1.11, 0.00, 0.026, 12, C.metal);
+
+      const tiltBuilder = createMeshBuilder();
+      tiltBuilder.addFinArm(-0.23, 0.045, -0.01, 0.20, 0.08, -0.22, 0.22, C.cream);
+      tiltBuilder.addFinArm( 0.23, 0.045, -0.01, 0.20, 0.08, -0.22, 0.22, C.cream);
+      tiltBuilder.addCylinderX(-0.265, -0.245, 0, 0, 0.06, 18, C.creamDark);
+      tiltBuilder.addCylinderX( 0.245,  0.265, 0, 0, 0.06, 18, C.creamDark);
+      tiltBuilder.addCylinderX(-0.275, -0.260, 0, 0, 0.024, 12, C.metal);
+      tiltBuilder.addCylinderX( 0.260,  0.275, 0, 0, 0.024, 12, C.metal);
+      tiltBuilder.addBox(0, 0.01, 0.20, 1.28, 0.72, 0.04, C.cream);
+      tiltBuilder.addBox(0, -0.37, 0.26, 1.34, 0.06, 0.16, C.cream);
+      tiltBuilder.addBox(-0.64, 0.01, 0.26, 0.06, 0.80, 0.16, C.cream);
+      tiltBuilder.addBox( 0.64, 0.01, 0.26, 0.06, 0.80, 0.16, C.cream);
+      tiltBuilder.addBox(-0.58, -0.32, 0.33, 0.16, 0.14, 0.025, C.creamDark);
+      tiltBuilder.addBox( 0.58, -0.32, 0.33, 0.16, 0.14, 0.025, C.creamDark);
+      tiltBuilder.addBox(-0.61,  0.26, 0.33, 0.09, 0.22, 0.025, C.creamDark);
+      tiltBuilder.addBox( 0.61,  0.26, 0.33, 0.09, 0.22, 0.025, C.creamDark);
+      tiltBuilder.addBox(0, 0.02, 0.27, 1.20, 0.74, 0.09, C.phone);
+      tiltBuilder.addBox(0, 0.02, 0.318, 1.11, 0.65, 0.01, C.screen);
+      tiltBuilder.addBox( 0.45, 0.02, 0.324, 0.03, 0.15, 0.010, C.accent);
+      tiltBuilder.addBox( 0.00, -0.24, 0.324, 0.18, 0.025, 0.010, C.accent);
+
+      const eyeBuilder = createMeshBuilder();
+      eyeBuilder.addBox(0, 0, 0, 0.23, 0.23, 0.014, C.amber);
+
+      const meshes = {
+        base: baseBuilder.build(gl),
+        pan: panBuilder.build(gl),
+        tilt: tiltBuilder.build(gl),
+        eye: eyeBuilder.build(gl)
+      };
+
+      function drawMesh(mesh, modelMat) {
+        gl.uniformMatrix4fv(uniforms.model, false, modelMat);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+        gl.enableVertexAttribArray(attribs.pos);
+        gl.vertexAttribPointer(attribs.pos, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuf);
+        gl.enableVertexAttribArray(attribs.norm);
+        gl.vertexAttribPointer(attribs.norm, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.colBuf);
+        gl.enableVertexAttribArray(attribs.col);
+        gl.vertexAttribPointer(attribs.col, 3, gl.FLOAT, false, 0, 0);
+
+        gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      }
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.clearColor(0, 0, 0, 0);
+
+      return function render(panDeg, tiltDeg, az, el, dist, eyes) {
+        if (!mountCanvas.clientWidth || !mountCanvas.clientHeight) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.round(mountCanvas.clientWidth * dpr));
+        const h = Math.max(1, Math.round(mountCanvas.clientHeight * dpr));
+        if (mountCanvas.width !== w || mountCanvas.height !== h) {
+          mountCanvas.width = w;
+          mountCanvas.height = h;
+        }
+        gl.viewport(0, 0, w, h);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        const target = [0, 0.88, 0.06];
+        const eyeX = target[0] + dist * Math.cos(el) * Math.sin(az);
+        const eyeY = target[1] + dist * Math.sin(el);
+        const eyeZ = target[2] + dist * Math.cos(el) * Math.cos(az);
+        const eye = [eyeX, eyeY, eyeZ];
+
+        const proj = mat4Perspective(36 * Math.PI / 180, w / h, 0.1, 25);
+        const view = mat4LookAt(eye, target, [0, 1, 0]);
+        gl.uniformMatrix4fv(uniforms.proj, false, proj);
+        gl.uniformMatrix4fv(uniforms.view, false, view);
+        gl.uniform3fv(uniforms.eye, new Float32Array(eye));
+
+        const panRad = ((panDeg - 90) * Math.PI) / 180;
+        const tiltRad = ((90 - tiltDeg) * Math.PI) / 180;
+
+        const baseMat = mat4Identity();
+        const panMat = mat4RotateY(panRad);
+        const tiltMat = mat4Mul(panMat, mat4Mul(mat4Translate(0, 1.11, 0), mat4RotateX(tiltRad)));
+        const leftEyeMat = mat4Mul(tiltMat, mat4Mul(mat4Translate(-0.18, 0.04, 0.324), mat4Scale(eyes.lx, eyes.ly, 1)));
+        const rightEyeMat = mat4Mul(tiltMat, mat4Mul(mat4Translate(0.18, 0.04, 0.324), mat4Scale(eyes.rx, eyes.ry, 1)));
+
+        drawMesh(meshes.base, baseMat);
+        drawMesh(meshes.pan, panMat);
+        drawMesh(meshes.tilt, tiltMat);
+        drawMesh(meshes.eye, leftEyeMat);
+        drawMesh(meshes.eye, rightEyeMat);
+      };
+    }
+
+    const renderWebGL = initWebGL();
+    let rafId = null;
+
+    function getTargetEyes(now) {
+      let lx = 1, ly = 1, rx = 1, ry = 1;
+      if (eyeExpression === "happy") {
+        lx = 1.12; ly = 1.14; rx = 1.12; ry = 1.14;
+      } else if (eyeExpression === "curious") {
+        lx = 1.14; ly = 1.12; rx = 0.86; ry = 0.80;
+      } else if (eyeExpression === "alert") {
+        lx = 1.06; ly = 1.08; rx = 1.06; ry = 1.08;
+      } else if (eyeExpression === "sleep") {
+        lx = 1.06; ly = 0.16; rx = 1.06; ry = 0.16;
+      }
+
+      if (eyeExpression !== "sleep") {
+        if (now >= nextBlinkAt) {
+          const dt = now - nextBlinkAt;
+          if (dt < 140) {
+            const p = dt / 140;
+            blinkScale = p < 0.5 ? 1 - (p * 2) * 0.88 : 0.12 + ((p - 0.5) * 2) * 0.88;
+          } else {
+            blinkScale = 1;
+            nextBlinkAt = now + 2400 + Math.random() * 2800;
+          }
+        } else {
+          blinkScale = 1;
+        }
+        ly *= blinkScale;
+        ry *= blinkScale;
+      }
+      return { lx, ly, rx, ry };
+    }
+
+    function tickAnimation(now = performance.now()) {
+      rafId = null;
+      let needsMore = false;
+
+      if (instantVisual) {
+        visualPan = targetPan;
+        visualTilt = targetTilt;
+        instantVisual = false;
+      } else {
+        const dp = targetPan - visualPan;
+        const dt = targetTilt - visualTilt;
+        if (Math.abs(dp) > 0.05 || Math.abs(dt) > 0.05) {
+          visualPan += dp * 0.35;
+          visualTilt += dt * 0.35;
+          needsMore = true;
+        } else {
+          visualPan = targetPan;
+          visualTilt = targetTilt;
+        }
+      }
+
+      const da = targetAzimuth - camAzimuth;
+      const de = targetElevation - camElevation;
+      const dd = targetDist - camDist;
+      if (Math.abs(da) > 0.002 || Math.abs(de) > 0.002 || Math.abs(dd) > 0.005) {
+        camAzimuth += da * 0.25;
+        camElevation += de * 0.25;
+        camDist += dd * 0.25;
+        needsMore = true;
+      } else {
+        camAzimuth = targetAzimuth;
+        camElevation = targetElevation;
+        camDist = targetDist;
+      }
+
+      const targetEyes = getTargetEyes(now);
+      eyeState.lx += (targetEyes.lx - eyeState.lx) * 0.35;
+      eyeState.ly += (targetEyes.ly - eyeState.ly) * 0.45;
+      eyeState.rx += (targetEyes.rx - eyeState.rx) * 0.35;
+      eyeState.ry += (targetEyes.ry - eyeState.ry) * 0.45;
+      if (blinkScale < 0.99 || Math.abs(targetEyes.ly - eyeState.ly) > 0.01) {
+        needsMore = true;
+      }
+
+      if (renderWebGL) {
+        renderWebGL(visualPan, visualTilt, camAzimuth, camElevation, camDist, eyeState);
+      }
+
+      if (needsMore) requestDraw();
+    }
+
+    function requestDraw() {
+      if (rafId === null) {
+        rafId = requestAnimationFrame(tickAnimation);
+      }
+    }
+
+    // Periodic blink trigger
+    setInterval(() => {
+      if (eyeExpression !== "sleep" && performance.now() >= nextBlinkAt - 30) {
+        requestDraw();
+      }
+    }, 350);
+
+    // --- Interactive 3D Canvas Controls ---
+    let pointerState = null;
+
+    mountCanvas.addEventListener("contextmenu", e => e.preventDefault());
+
+    mountCanvas.addEventListener("pointerdown", e => {
+      markUserInteraction();
+      const orbitAction = dragMode === "orbit" || e.button === 2 || e.shiftKey;
+      if (!orbitAction) stopAllAutomation();
+      mountCanvas.setPointerCapture(e.pointerId);
+      mountCanvas.classList.add("is-dragging");
+      pointerState = {
+        id: e.pointerId,
+        mode: orbitAction ? "orbit" : "steer",
+        startX: e.clientX,
+        startY: e.clientY,
+        startPan: Number(panSlider.value),
+        startTilt: Number(tiltSlider.value),
+        startAz: targetAzimuth,
+        startEl: targetElevation
+      };
+    });
+
+    mountCanvas.addEventListener("pointermove", e => {
+      if (!pointerState || pointerState.id !== e.pointerId) return;
+      const dx = e.clientX - pointerState.startX;
+      const dy = e.clientY - pointerState.startY;
+
+      if (pointerState.mode === "orbit") {
+        targetAzimuth = pointerState.startAz - dx * 0.011;
+        targetElevation = Math.max(-0.25, Math.min(1.15, pointerState.startEl + dy * 0.009));
+        camAzimuth = targetAzimuth;
+        camElevation = targetElevation;
+        viewButtons.forEach(btn => btn.classList.remove("is-active"));
+        requestDraw();
+      } else {
+        const nextPan = Math.max(0, Math.min(180, Math.round(pointerState.startPan + dx * 0.72)));
+        const nextTilt = Math.max(60, Math.min(120, Math.round(pointerState.startTilt - dy * 0.42)));
+        if (nextPan !== Number(panSlider.value) || nextTilt !== Number(tiltSlider.value)) {
+          setAxes(nextPan, nextTilt, true);
+        }
+      }
+    });
+
+    function stopCanvasPointer(e) {
+      if (!pointerState || pointerState.id !== e.pointerId) return;
+      pointerState = null;
+      mountCanvas.classList.remove("is-dragging");
+    }
+    mountCanvas.addEventListener("pointerup", stopCanvasPointer);
+    mountCanvas.addEventListener("pointercancel", stopCanvasPointer);
+
+    mountCanvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      targetDist = Math.max(2.3, Math.min(5.2, targetDist + e.deltaY * 0.0022));
+      requestDraw();
+    }, { passive: false });
+
+    dragModeButton.addEventListener("click", () => {
+      dragMode = dragMode === "steer" ? "orbit" : "steer";
+      dragModeButton.textContent = dragMode === "steer" ? "Steer" : "Orbit";
+      dragModeButton.classList.toggle("is-active", dragMode === "steer");
+      updateStageHint();
+    });
+
+    viewButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const preset = VIEW_PRESETS[btn.dataset.view];
+        if (!preset) return;
+        targetAzimuth = preset.azimuth;
+        targetElevation = preset.elevation;
+        targetDist = preset.dist;
+        viewButtons.forEach(b => b.classList.toggle("is-active", b === btn));
+        requestDraw();
+      });
+    });
+
+    // --- 2D Touch Joystick ---
+    let joyPointerId = null;
+
+    function applyJoystickPointer(e) {
+      const rect = joystickPad.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = Math.max(30, rect.width / 2 - 20);
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      const nextPan = Math.round(90 + (dx / maxR) * 90);
+      const nextTilt = Math.round(90 - (dy / maxR) * 30);
+      setAxes(nextPan, nextTilt, true);
+    }
+
+    joystickPad.addEventListener("pointerdown", e => {
+      markUserInteraction();
+      stopAllAutomation();
+      joyPointerId = e.pointerId;
+      joystickPad.setPointerCapture(e.pointerId);
+      joystickPad.classList.add("is-dragging");
+      applyJoystickPointer(e);
+    });
+    joystickPad.addEventListener("pointermove", e => {
+      if (joyPointerId !== e.pointerId) return;
+      applyJoystickPointer(e);
+    });
+    function stopJoyPointer(e) {
+      if (joyPointerId !== e.pointerId) return;
+      joyPointerId = null;
+      joystickPad.classList.remove("is-dragging");
+    }
+    joystickPad.addEventListener("pointerup", stopJoyPointer);
+    joystickPad.addEventListener("pointercancel", stopJoyPointer);
+
+    // --- Presets (localStorage) ---
+    function loadPresets() {
+      try {
+        const raw = localStorage.getItem(PRESETS_KEY);
+        if (!raw) return [...DEFAULT_PRESETS];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_PRESETS];
+      } catch {
+        return [...DEFAULT_PRESETS];
+      }
+    }
+
+    function savePresets(list) {
+      try {
+        localStorage.setItem(PRESETS_KEY, JSON.stringify(list));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    let presets = loadPresets();
+
+    function renderPresets() {
+      presetGrid.innerHTML = "";
+      presets.forEach(item => {
+        const chip = document.createElement("div");
+        chip.className = "preset-chip";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset-apply";
+        const labelEl = document.createElement("span");
+        labelEl.textContent = item.name;
+        const coordsEl = document.createElement("span");
+        coordsEl.className = "preset-coords";
+        coordsEl.textContent = `${item.pan}°/${item.tilt}°`;
+        btn.append(labelEl, coordsEl);
+        btn.addEventListener("click", () => {
+          markUserInteraction();
+          stopAllAutomation();
+          moveSmoothTo(item.pan, item.tilt, motionDurationMs);
+        });
+        chip.append(btn);
+        if (!item.builtin) {
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "preset-del";
+          del.title = "Remove preset";
+          del.setAttribute("aria-label", `Remove ${item.name}`);
+          del.textContent = "×";
+          del.addEventListener("click", () => {
+            presets = presets.filter(p => p.id !== item.id);
+            savePresets(presets);
+            renderPresets();
+          });
+          chip.append(del);
+        }
+        presetGrid.append(chip);
+      });
+    }
+
+    presetForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const rawName = presetNameInput.value.trim();
+      const pan = Number(panSlider.value);
+      const tilt = Number(tiltSlider.value);
+      const name = rawName || `Spot ${presets.length + 1}`;
+      presets.push({ id: `p-${Date.now()}`, name, pan, tilt, builtin: false });
+      savePresets(presets);
+      presetNameInput.value = "";
+      renderPresets();
+      addLog(`Saved preset "${name}" (${pan}° / ${tilt}°).`);
+    });
+
+    // --- Sound / Clap Auto-Reaction ---
+    let soundEnabled = false;
+    let audioCtx = null;
+    let audioStream = null;
+    let audioRaf = null;
+    let lastSoundTrigger = 0;
+
+    async function setSoundEnabled(next) {
+      if (!next) {
+        soundEnabled = false;
+        soundToggle.textContent = "Off";
+        soundToggle.classList.remove("is-on");
+        soundToggle.setAttribute("aria-pressed", "false");
+        soundFill.style.width = "0%";
+        if (audioRaf) cancelAnimationFrame(audioRaf);
+        audioRaf = null;
+        if (audioStream) audioStream.getTracks().forEach(t => t.stop());
+        audioStream = null;
+        if (audioCtx) audioCtx.close().catch(() => {});
+        audioCtx = null;
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        addLog("Microphone access requires HTTPS or localhost.", "error");
+        return;
+      }
+      try {
+        audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+        const src = audioCtx.createMediaStreamSource(audioStream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+
+        soundEnabled = true;
+        soundToggle.textContent = "Listening";
+        soundToggle.classList.add("is-on");
+        soundToggle.setAttribute("aria-pressed", "true");
+        addLog("Microphone sound reaction enabled.", "success");
+
+        function pollAudio() {
+          if (!soundEnabled) return;
+          analyser.getByteTimeDomainData(data);
+          let peak = 0;
+          for (let i = 0; i < data.length; i++) {
+            const v = Math.abs(data[i] - 128) / 128;
+            if (v > peak) peak = v;
+          }
+          const pct = Math.min(100, Math.round(peak * 180));
+          soundFill.style.width = `${pct}%`;
+
+          const now = performance.now();
+          if (peak > 0.28 && now - lastSoundTrigger > 1600 && !runningReaction) {
+            lastSoundTrigger = now;
+            const choices = ["happy", "curious", "nod"];
+            runReaction(choices[Math.floor(Math.random() * choices.length)]);
+          }
+          audioRaf = requestAnimationFrame(pollAudio);
+        }
+        audioRaf = requestAnimationFrame(pollAudio);
+      } catch (error) {
+        addLog(`Mic access failed: ${error.message}`, "error");
+        setSoundEnabled(false);
+      }
+    }
+
+    soundToggle.addEventListener("click", () => setSoundEnabled(!soundEnabled));
+
+    // --- Camera Motion Follow ---
+    let camTrackEnabled = false;
+    let camStream = null;
+    let camTimer = null;
+    let prevFrameLuma = null;
+    const motionCanvas = document.createElement("canvas");
+    motionCanvas.width = 64;
+    motionCanvas.height = 48;
+    const motionCtx = motionCanvas.getContext("2d", { willReadFrequently: true });
+
+    async function setCameraEnabled(next) {
+      if (!next) {
+        camTrackEnabled = false;
+        cameraToggle.textContent = "Off";
+        cameraToggle.classList.remove("is-on");
+        cameraToggle.setAttribute("aria-pressed", "false");
+        camWrap.classList.remove("is-visible");
+        clearInterval(camTimer);
+        camTimer = null;
+        prevFrameLuma = null;
+        if (camStream) camStream.getTracks().forEach(t => t.stop());
+        camStream = null;
+        camVideo.srcObject = null;
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        addLog("Camera access requires HTTPS or localhost.", "error");
+        return;
+      }
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 160, height: 120, facingMode: "user" } });
+        camVideo.srcObject = camStream;
+        await camVideo.play();
+        camTrackEnabled = true;
+        cameraToggle.textContent = "Tracking";
+        cameraToggle.classList.add("is-on");
+        cameraToggle.setAttribute("aria-pressed", "true");
+        camWrap.classList.add("is-visible");
+        camStatus.textContent = "Looking for motion…";
+        eyeExpression = "alert";
+        addLog("Camera motion follow enabled.", "success");
+
+        camTimer = setInterval(() => {
+          if (!camTrackEnabled || camVideo.readyState < 2 || runningReaction || patrolEnabled) return;
+          motionCtx.drawImage(camVideo, 0, 0, 64, 48);
+          const pixels = motionCtx.getImageData(0, 0, 64, 48).data;
+          const luma = new Uint8Array(64 * 48);
+          let sumX = 0, sumY = 0, count = 0;
+
+          for (let y = 0; y < 48; y++) {
+            for (let x = 0; x < 64; x++) {
+              const idx = (y * 64 + x) * 4;
+              const val = (pixels[idx] * 3 + pixels[idx + 1] * 4 + pixels[idx + 2]) >> 3;
+              const pIdx = y * 64 + x;
+              luma[pIdx] = val;
+              if (prevFrameLuma && Math.abs(val - prevFrameLuma[pIdx]) > 24) {
+                sumX += (63 - x); // mirrored
+                sumY += y;
+                count++;
+              }
+            }
+          }
+          prevFrameLuma = luma;
+
+          if (count > 18) {
+            const cx = sumX / count / 63; // 0..1 left..right
+            const cy = sumY / count / 47; // 0..1 top..bottom
+            const targetP = Math.round(30 + cx * 120);
+            const targetT = Math.round(115 - cy * 50);
+            const curP = Number(panSlider.value);
+            const curT = Number(tiltSlider.value);
+            const nextP = curP + (targetP - curP) * 0.25;
+            const nextT = curT + (targetT - curT) * 0.25;
+            camStatus.textContent = `Following motion (${Math.round(nextP)}°, ${Math.round(nextT)}°)`;
+            setAxes(nextP, nextT, true);
+          } else {
+            camStatus.textContent = "Steady — waiting for motion…";
+          }
+        }, 90);
+      } catch (error) {
+        addLog(`Camera access failed: ${error.message}`, "error");
+        setCameraEnabled(false);
+      }
+    }
+
+    cameraToggle.addEventListener("click", () => setCameraEnabled(!camTrackEnabled));
+
+    // --- Serial + Android WebUSB Transport ---
+    function handleSerialLine(line) {
+      const message = line.trim();
+      if (!message) return;
+      const kind = message.startsWith("OK") ? "success" : message.startsWith("ERR") ? "error" : "";
+      addLog(`← ${message}`, kind);
+    }
+
+    async function readWebSerial(activePort) {
+      let buffer = "";
+      let activeReader = null;
+      try {
+        while (activePort.readable && isConnected) {
+          activeReader = activePort.readable.getReader();
+          try {
+            while (true) {
+              const { value, done } = await activeReader.read();
+              if (done) break;
+              buffer += new TextDecoder().decode(value, { stream: true });
+              const lines = buffer.split(/\r?\n/);
+              buffer = lines.pop();
+              lines.forEach(handleSerialLine);
+            }
+          } finally {
+            activeReader.releaseLock();
+            activeReader = null;
+          }
+        }
+      } catch (error) {
+        if (isConnected) {
+          addLog(`Serial read failed: ${error.message}`, "error");
+          setConnection(false, "Connection lost", true);
+        }
+      }
+    }
+
+    async function connectWebSerial() {
+      const port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 9600 });
+      const writer = port.writable.getWriter();
+      const readPromise = readWebSerial(port);
+      transportLabel.textContent = "Web Serial · 9600 baud";
+      return {
+        kind: "serial",
+        writeBytes: bytes => writer.write(bytes),
+        close: async () => {
+          try { await port.readable?.cancel(); } catch {}
+          try { await readPromise; } catch {}
+          try { writer.releaseLock(); } catch {}
+          await port.close();
+        }
+      };
+    }
+
+    async function connectWebUSB() {
+      const filters = [
+        { vendorId: 0x2341 }, // Official Arduino Uno (CDC-ACM)
+        { vendorId: 0x2A03 }, // Arduino.org CDC-ACM
+        { vendorId: 0x1A86 }, // CH340 / CH341
+        { vendorId: 0x10C4 }, // CP2102
+        { vendorId: 0x0403 }  // FTDI
+      ];
+      const device = await navigator.usb.requestDevice({ filters });
+      await device.open();
+      if (device.configuration === null) await device.selectConfiguration(1);
+
+      const ifaces = device.configuration.interfaces;
+      const dataIface = ifaces.find(i => i.alternates.some(a => a.endpoints.some(e => e.direction === "out" && e.type === "bulk"))) || ifaces[0];
+      const alt = dataIface.alternates.find(a => a.endpoints.some(e => e.direction === "out")) || dataIface.alternates[0];
+      await device.claimInterface(dataIface.interfaceNumber);
+
+      if (ifaces.length > 1 && dataIface.interfaceNumber !== ifaces[0].interfaceNumber) {
+        try { await device.claimInterface(ifaces[0].interfaceNumber); } catch {}
+      }
+
+      const vid = device.vendorId;
+      if (vid === 0x1A86) {
+        // CH340 @ 9600 baud
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0xA1, value: 0xC29C, index: 0xB2B9 });
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x9A, value: 0x1312, index: 0xB282 });
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x9A, value: 0x0F2C, index: 0x0008 });
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0xA4, value: 0xFF, index: 0 });
+      } else if (vid === 0x10C4) {
+        // CP2102 @ 9600 baud
+        await device.controlTransferOut({ requestType: "vendor", recipient: "interface", request: 0x00, value: 0x01, index: dataIface.interfaceNumber });
+        const baud = new Uint8Array([0x80, 0x25, 0x00, 0x00]); // 9600 LE
+        await device.controlTransferOut({ requestType: "vendor", recipient: "interface", request: 0x1E, value: 0, index: dataIface.interfaceNumber }, baud);
+        await device.controlTransferOut({ requestType: "vendor", recipient: "interface", request: 0x07, value: 0x0303, index: dataIface.interfaceNumber });
+      } else if (vid === 0x0403) {
+        // FTDI @ 9600 baud
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x00, value: 0, index: 0 });
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x03, value: 0x4138, index: 0 });
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x04, value: 0x0008, index: 0 });
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x01, value: 0x0303, index: 0 });
+      } else {
+        // CDC-ACM (Official Uno) @ 9600 8N1
+        const ctrlIface = ifaces[0].interfaceNumber;
+        const lineCoding = new Uint8Array([0x80, 0x25, 0x00, 0x00, 0x00, 0x00, 0x08]);
+        await device.controlTransferOut({ requestType: "class", recipient: "interface", request: 0x20, value: 0, index: ctrlIface }, lineCoding);
+        await device.controlTransferOut({ requestType: "class", recipient: "interface", request: 0x22, value: 0x03, index: ctrlIface });
+      }
+
+      const outEp = alt.endpoints.find(e => e.direction === "out");
+      const inEp = alt.endpoints.find(e => e.direction === "in");
+      let usbOpen = true;
+      let buffer = "";
+
+      (async () => {
+        const decoder = new TextDecoder();
+        while (usbOpen && device.opened && inEp) {
+          try {
+            const res = await device.transferIn(inEp.endpointNumber, 64);
+            if (res.data && res.data.byteLength > 0) {
+              let bytes = new Uint8Array(res.data.buffer, res.data.byteOffset, res.data.byteLength);
+              if (vid === 0x0403 && bytes.length >= 2) bytes = bytes.subarray(2);
+              buffer += decoder.decode(bytes, { stream: true });
+              const lines = buffer.split(/\r?\n/);
+              buffer = lines.pop();
+              lines.forEach(handleSerialLine);
+            }
+          } catch {
+            if (usbOpen && isConnected) setConnection(false, "USB disconnected", true);
+            break;
+          }
+        }
+      })();
+
+      transportLabel.textContent = "WebUSB OTG · 9600 baud";
+      return {
+        kind: "usb",
+        writeBytes: bytes => device.transferOut(outEp.endpointNumber, bytes),
+        close: async () => {
+          usbOpen = false;
+          try { await device.close(); } catch {}
+        }
+      };
+    }
+
+    async function disconnect() {
+      const active = transport;
+      connectButton.disabled = true;
+      setConnection(false, "Disconnecting…");
+      try {
+        await writeQueue;
+        if (active) await active.close();
+        addLog("Disconnected from Uno.");
+      } catch (error) {
+        addLog(`Disconnect failed: ${error.message}`, "error");
+      } finally {
+        transport = null;
+        setConnection(false, "Not connected");
+        connectButton.disabled = false;
+      }
+    }
+
+    async function connect() {
+      try {
+        connectButton.disabled = true;
+        if ("serial" in navigator) {
+          transport = await connectWebSerial();
+        } else if ("usb" in navigator) {
+          transport = await connectWebUSB();
+        } else {
+          throw new Error("Neither Web Serial nor WebUSB is available.");
+        }
+        lastSentPan = null;
+        lastSentTilt = null;
+        desiredPan = Number(panSlider.value);
+        desiredTilt = Number(tiltSlider.value);
+        setConnection(true, "Uno connected");
+        addLog("Connected at 9600 baud.", "success");
+      } catch (error) {
+        if (transport) {
+          try { await transport.close(); } catch {}
+        }
+        transport = null;
+        setConnection(false, error.name === "NotFoundError" ? "No port selected" : "Connection failed", true);
+        addLog(`Connect failed: ${error.message}`, "error");
+      } finally {
+        connectButton.disabled = false;
+      }
+    }
+
+    // --- Wire UI Controls, Tabs, Keys & PWA ---
+    tabButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        tabButtons.forEach(b => {
+          const active = b === btn;
+          b.classList.toggle("is-active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        tabPanels.forEach(p => p.classList.toggle("is-active", p.id === `tab-${target}`));
+      });
+    });
+
+    speedButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        motionDurationMs = Number(btn.dataset.speed);
+        speedButtons.forEach(b => b.classList.toggle("is-active", b === btn));
+      });
+    });
+
+    reactionButtons.forEach(btn => {
+      btn.addEventListener("click", () => runReaction(btn.dataset.reaction));
+    });
+
+    aliveToggle.addEventListener("click", () => setAliveEnabled(!aliveEnabled));
+    patrolToggle.addEventListener("click", () => setPatrolEnabled(!patrolEnabled));
+    stopButton.addEventListener("click", () => {
+      setAliveEnabled(false);
+      stopAllAutomation();
+    });
+
+    panSlider.addEventListener("input", () => {
+      markUserInteraction();
+      stopAllAutomation();
+      updatePreview(true);
+      flushServoSend();
+    });
+    tiltSlider.addEventListener("input", () => {
+      markUserInteraction();
+      stopAllAutomation();
+      updatePreview(true);
+      flushServoSend();
+    });
+
+    document.querySelectorAll(".step-button").forEach(button => {
+      button.addEventListener("click", () => {
+        markUserInteraction();
+        stopAllAutomation();
+        const slider = button.dataset.axis === "pan" ? panSlider : tiltSlider;
+        const targetVal = Math.max(Number(slider.min), Math.min(Number(slider.max), Number(slider.value) + Number(button.dataset.step)));
+        const nextPan = button.dataset.axis === "pan" ? targetVal : Number(panSlider.value);
+        const nextTilt = button.dataset.axis === "tilt" ? targetVal : Number(tiltSlider.value);
+        moveSmoothTo(nextPan, nextTilt, motionDurationMs > 0 ? Math.min(motionDurationMs, 220) : 0);
+      });
+    });
+
+    centerButton.addEventListener("click", async () => {
+      markUserInteraction();
+      stopAllAutomation();
+      clearTimeout(sendTimer);
+      sendTimer = null;
+      if (motionDurationMs > 0) {
+        await moveSmoothTo(90, 90, motionDurationMs);
+      } else {
+        panSlider.value = "90";
+        tiltSlider.value = "90";
+        lastSentPan = 90;
+        lastSentTilt = 90;
+        updatePreview(false);
+        await sendCommand("CENTER");
+      }
+    });
+
+    connectButton.addEventListener("click", () => {
+      if (isConnected) disconnect();
+      else connect();
+    });
+
+    window.addEventListener("keydown", e => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      const step = 5;
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        e.preventDefault(); markUserInteraction(); stopAllAutomation();
+        setAxes(Number(panSlider.value) - step, Number(tiltSlider.value), true);
+      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        e.preventDefault(); markUserInteraction(); stopAllAutomation();
+        setAxes(Number(panSlider.value) + step, Number(tiltSlider.value), true);
+      } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+        e.preventDefault(); markUserInteraction(); stopAllAutomation();
+        setAxes(Number(panSlider.value), Number(tiltSlider.value) + step, true);
+      } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+        e.preventDefault(); markUserInteraction(); stopAllAutomation();
+        setAxes(Number(panSlider.value), Number(tiltSlider.value) - step, true);
+      } else if (e.key === " ") {
+        if (e.target && e.target.tagName === "BUTTON") return;
+        e.preventDefault(); centerButton.click();
+      } else if (e.key === "1") runReaction("nod");
+      else if (e.key === "2") runReaction("shake");
+      else if (e.key === "3") runReaction("curious");
+      else if (e.key === "4") runReaction("scan");
+    });
+
+    window.addEventListener("resize", () => {
+      updateJoystickVisual(Number(panSlider.value), Number(tiltSlider.value));
+      requestDraw();
+    });
+
+    // PWA Install & Service Worker
+    window.addEventListener("beforeinstallprompt", e => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installButton.classList.add("is-visible");
+    });
+
+    installButton.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installButton.classList.remove("is-visible");
+    });
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    // Connection capability check
+    const hasSerial = "serial" in navigator;
+    const hasUsb = "usb" in navigator;
+    if (!hasSerial && !hasUsb) {
+      connectButton.disabled = true;
+      compatNote.textContent = "USB serial unavailable here. Open in Chrome/Edge on desktop or Android (USB OTG) over localhost/HTTPS.";
+      addLog("USB serial/WebUSB not supported in this browser.", "error");
+    } else if (!window.isSecureContext) {
+      connectButton.disabled = true;
+      compatNote.textContent = "Open this page over localhost or HTTPS to enable USB connection.";
+      addLog("Secure context required: use localhost or HTTPS.", "error");
+    } else if (!hasSerial && hasUsb) {
+      transportLabel.textContent = "WebUSB OTG · 9600 baud";
+      compatNote.textContent = "Android WebUSB mode ready. Plug Arduino Uno via USB OTG cable.";
+    }
+
+    renderPresets();
+    updateStageHint();
+    updatePreview(true);
+  </script>
+</body>
+</html>

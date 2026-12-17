@@ -1,0 +1,19 @@
+{
+  "name": "Orbit — Pan & Tilt Controller",
+  "short_name": "Orbit",
+  "description": "Real-time 3D Arduino pan and tilt controller with automatic bot reactions.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f4ef",
+  "theme_color": "#f5f4ef",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
