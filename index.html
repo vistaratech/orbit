@@ -929,7 +929,8 @@
     const reactionButtons = Array.from(document.querySelectorAll("[data-reaction]"));
     const textEncoder = new TextEncoder();
 
-    const MIN_SEND_INTERVAL_MS = 22;
+    const MIN_SEND_INTERVAL_MS = 28;
+    const SPEED_DEG_MAP = { 0: 320, 360: 220, 850: 75 };
     const PRESETS_KEY = "orbit_presets_v1";
     const DEFAULT_PRESETS = [
       { id: "center", name: "Center", pan: 90, tilt: 90, builtin: true },
@@ -948,6 +949,7 @@
     let transport = null; // { kind: "serial" | "usb", writeBytes, close }
     let writeQueue = Promise.resolve();
     let isConnected = false;
+    let firmwareV2 = false;
 
     let desiredPan = 90;
     let desiredTilt = 90;
@@ -989,7 +991,17 @@
 
     let deferredPrompt = null;
 
-    function addLog(message, kind = "") {
+    let lastLogStreamKind = "";
+
+    function addLog(message, kind = "", streamTag = "") {
+      if (streamTag && streamTag === lastLogStreamKind && consoleLog.lastElementChild) {
+        const last = consoleLog.lastElementChild;
+        last.className = `log-line ${kind}`.trim();
+        last.firstElementChild.textContent = new Date().toLocaleTimeString([], { hour12: false });
+        last.lastElementChild.textContent = message;
+        return;
+      }
+      lastLogStreamKind = streamTag;
       const line = document.createElement("div");
       line.className = `log-line ${kind}`.trim();
       const time = document.createElement("span");
@@ -1032,6 +1044,7 @@
         sendTimer = null;
         lastSentPan = null;
         lastSentTilt = null;
+        firmwareV2 = false;
       }
       updateStageHint();
     }
@@ -1051,9 +1064,11 @@
       joystickKnob.style.setProperty("--jy", `${(ny * padRadius).toFixed(1)}px`);
     }
 
-    function updatePreview(immediate = false) {
-      const pan = Math.max(0, Math.min(180, Math.round(Number(panSlider.value))));
-      const tilt = Math.max(60, Math.min(120, Math.round(Number(tiltSlider.value))));
+    function updatePreview(immediate = false, exactPan = null, exactTilt = null) {
+      const pan = exactPan !== null ? Math.max(0, Math.min(180, Math.round(exactPan * 10) / 10)) : Number(panSlider.value);
+      const tilt = exactTilt !== null ? Math.max(60, Math.min(120, Math.round(exactTilt * 10) / 10)) : Number(tiltSlider.value);
+      const displayPan = Math.round(pan);
+      const displayTilt = Math.round(tilt);
       desiredPan = pan;
       desiredTilt = tilt;
       targetPan = pan;
@@ -1063,10 +1078,10 @@
         visualTilt = tilt;
         instantVisual = true;
       }
-      document.getElementById("panValue").value = pan;
-      document.getElementById("tiltValue").value = tilt;
-      document.getElementById("previewPan").textContent = `${pan}°`;
-      document.getElementById("previewTilt").textContent = `${tilt}°`;
+      document.getElementById("panValue").value = displayPan;
+      document.getElementById("tiltValue").value = displayTilt;
+      document.getElementById("previewPan").textContent = `${displayPan}°`;
+      document.getElementById("previewTilt").textContent = `${displayTilt}°`;
       setRangeProgress(panSlider);
       setRangeProgress(tiltSlider);
       updateJoystickVisual(pan, tilt);
@@ -1074,16 +1089,32 @@
     }
 
     function setAxes(pan, tilt, sendNow = true) {
-      panSlider.value = String(Math.max(0, Math.min(180, Math.round(pan))));
-      tiltSlider.value = String(Math.max(60, Math.min(120, Math.round(tilt))));
-      updatePreview(true);
+      const clampedPan = Math.max(0, Math.min(180, pan));
+      const clampedTilt = Math.max(60, Math.min(120, tilt));
+      panSlider.value = String(Math.round(clampedPan));
+      tiltSlider.value = String(Math.round(clampedTilt));
+      updatePreview(true, clampedPan, clampedTilt);
       if (sendNow) flushServoSend();
+    }
+
+    function formatAngleNum(val) {
+      return firmwareV2 ? Number(val).toFixed(1) : String(Math.round(Number(val)));
     }
 
     function formatAxisCommand(axis, value) {
       const angle = Number(value);
       const servoAngle = axis === "tilt" ? 180 - angle : angle;
-      return `${axis.toUpperCase()} ${servoAngle}`;
+      return `${axis.toUpperCase()} ${formatAngleNum(servoAngle)}`;
+    }
+
+    function buildServoCommands(panDirty, tiltDirty, panVal, tiltVal) {
+      if (firmwareV2 && panDirty && tiltDirty) {
+        return [`M ${formatAngleNum(panVal)} ${formatAngleNum(180 - tiltVal)}`];
+      }
+      const cmds = [];
+      if (panDirty) cmds.push(formatAxisCommand("pan", panVal));
+      if (tiltDirty) cmds.push(formatAxisCommand("tilt", tiltVal));
+      return cmds;
     }
 
     async function sendCommand(command) {
@@ -1101,8 +1132,10 @@
 
     function flushServoSend() {
       if (!transport || !isConnected || isSending) return;
-      const panDirty = desiredPan !== lastSentPan;
-      const tiltDirty = desiredTilt !== lastSentTilt;
+      const panKey = firmwareV2 ? desiredPan : Math.round(desiredPan);
+      const tiltKey = firmwareV2 ? desiredTilt : Math.round(desiredTilt);
+      const panDirty = panKey !== lastSentPan;
+      const tiltDirty = tiltKey !== lastSentTilt;
       if (!panDirty && !tiltDirty) return;
 
       const elapsed = performance.now() - lastSendTime;
@@ -1119,11 +1152,9 @@
       clearTimeout(sendTimer);
       sendTimer = null;
 
-      const commands = [];
-      if (panDirty) commands.push(formatAxisCommand("pan", desiredPan));
-      if (tiltDirty) commands.push(formatAxisCommand("tilt", desiredTilt));
-      lastSentPan = desiredPan;
-      lastSentTilt = desiredTilt;
+      const commands = buildServoCommands(panDirty, tiltDirty, panKey, tiltKey);
+      lastSentPan = panKey;
+      lastSentTilt = tiltKey;
 
       const payload = `${commands.join("\n")}\n`;
       isSending = true;
@@ -1132,13 +1163,15 @@
       writeQueue = writeQueue.then(async () => {
         if (!transport || !isConnected) return;
         await transport.writeBytes(textEncoder.encode(payload));
-        commands.forEach(cmd => addLog(`→ ${cmd}`));
+        commands.forEach(cmd => addLog(`→ ${cmd}`, "", "tx"));
       }).catch(error => {
         addLog(`Send failed: ${error.message}`, "error");
         setConnection(false, "Connection error", true);
       }).finally(() => {
         isSending = false;
-        if (isConnected && (desiredPan !== lastSentPan || desiredTilt !== lastSentTilt)) {
+        const curPanKey = firmwareV2 ? desiredPan : Math.round(desiredPan);
+        const curTiltKey = firmwareV2 ? desiredTilt : Math.round(desiredTilt);
+        if (isConnected && (curPanKey !== lastSentPan || curTiltKey !== lastSentTilt)) {
           flushServoSend();
         }
       });
@@ -1169,8 +1202,8 @@
         cancelAnimationFrame(activeTweenId);
         activeTweenId = null;
       }
-      const startPan = Number(panSlider.value);
-      const startTilt = Number(tiltSlider.value);
+      const startPan = desiredPan;
+      const startTilt = desiredTilt;
       if (durationMs <= 0 || (startPan === goalPan && startTilt === goalTilt)) {
         setAxes(goalPan, goalTilt, true);
         return Promise.resolve();
@@ -1250,16 +1283,24 @@
       updateStopButton();
       requestDraw();
 
+      if (firmwareV2 && isConnected) sendCommand("SPEED 280");
       for (const [p, t, dur] of def.steps) {
-        if (token !== activeReactionToken) return;
+        if (token !== activeReactionToken) {
+          syncFirmwareSpeed();
+          return;
+        }
         await moveSmoothTo(p, t, dur);
       }
 
-      if (token !== activeReactionToken) return;
+      if (token !== activeReactionToken) {
+        syncFirmwareSpeed();
+        return;
+      }
       runningReaction = null;
       reactionButtons.forEach(b => b.classList.remove("is-running"));
       if (name !== "sleep") eyeExpression = "normal";
       reactionStatus.textContent = name === "sleep" ? "Sleeping" : "Ready";
+      syncFirmwareSpeed();
       updateStopButton();
       requestDraw();
     }
@@ -2179,11 +2220,23 @@
     cameraToggle.addEventListener("click", () => setCameraEnabled(!camTrackEnabled));
 
     // --- Serial + Android WebUSB Transport ---
+    function syncFirmwareSpeed() {
+      if (!firmwareV2 || !isConnected) return;
+      const degPerSec = SPEED_DEG_MAP[motionDurationMs] || 220;
+      sendCommand(`SPEED ${degPerSec}`);
+    }
+
     function handleSerialLine(line) {
       const message = line.trim();
       if (!message) return;
+      if (!firmwareV2 && (message.includes("ready v2") || message.startsWith("OK M ") || message.startsWith("OK SPEED "))) {
+        firmwareV2 = true;
+        transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · Smooth v2`;
+        syncFirmwareSpeed();
+      }
       const kind = message.startsWith("OK") ? "success" : message.startsWith("ERR") ? "error" : "";
-      addLog(`← ${message}`, kind);
+      const isStreamAck = message.startsWith("OK M ") || message.startsWith("OK PAN ") || message.startsWith("OK TILT ");
+      addLog(`← ${message}`, kind, isStreamAck ? "rx" : "");
     }
 
     async function readWebSerial(activePort) {
@@ -2345,6 +2398,7 @@
         }
         lastSentPan = null;
         lastSentTilt = null;
+        firmwareV2 = false;
         desiredPan = Number(panSlider.value);
         desiredTilt = Number(tiltSlider.value);
         setConnection(true, "Uno connected");
@@ -2378,6 +2432,7 @@
       btn.addEventListener("click", () => {
         motionDurationMs = Number(btn.dataset.speed);
         speedButtons.forEach(b => b.classList.toggle("is-active", b === btn));
+        syncFirmwareSpeed();
       });
     });
 

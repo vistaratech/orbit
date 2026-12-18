@@ -91,10 +91,12 @@ You can also test the Arduino directly from the Arduino IDE Serial Monitor (line
 
 | Command | Description | Response |
 | :--- | :--- | :--- |
-| `PAN <0-180>` | Move Pan servo on `D5` | `OK PAN <angle>` |
-| `TILT <60-120>` | Move Tilt servo on `D2` | `OK TILT <angle>` |
-| `CENTER` | Move both servos to `90°` | `OK CENTER` |
-| `HELP` | Print supported commands | `Commands: PAN <0-180>, TILT <60-120>, CENTER, HELP` |
+| `PAN <0-180>` | Smoothly move Pan servo on `D5` (supports decimals) | `OK PAN <angle>` |
+| `TILT <60-120>` | Smoothly move Tilt servo on `D2` (supports decimals) | `OK TILT <angle>` |
+| `M <pan> <tilt>` | Smoothly move both axes together (`0-180`, `60-120`) | `OK M <pan> <tilt>` |
+| `SPEED <20-400>` | Set max slew speed in degrees/sec (default `220`) | `OK SPEED <deg/s>` |
+| `CENTER` | Smoothly move both servos to `90°` | `OK CENTER` |
+| `HELP` | Print supported commands | `Commands: PAN <0-180>, TILT <60-120>, M <pan> <tilt>, SPEED <20-400>, CENTER, HELP` |
 
 ---
 
