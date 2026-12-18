@@ -951,6 +951,8 @@
     let writeQueue = Promise.resolve();
     let isConnected = false;
     let connectedAt = 0;
+    let bootReady = false;
+    let bootTimer = null;
     let firmwareV2 = false;
     let awaitingAckSince = 0;
     let reconnecting = false;
@@ -1048,6 +1050,9 @@
       if (!connected) {
         clearTimeout(sendTimer);
         sendTimer = null;
+        clearTimeout(bootTimer);
+        bootTimer = null;
+        bootReady = false;
         lastSentPan = null;
         lastSentTilt = null;
         awaitingAckSince = 0;
@@ -1153,7 +1158,7 @@
     }
 
     async function sendCommand(command) {
-      if (!transport || !isConnected || reconnecting) return;
+      if (!transport || !isConnected || reconnecting || !bootReady) return;
       writeQueue = writeQueue.then(async () => {
         if (!transport || !isConnected || reconnecting) return;
         await writeWithTimeout(textEncoder.encode(`${command}\n`));
@@ -1167,7 +1172,7 @@
     }
 
     function flushServoSend() {
-      if (!transport || !isConnected || isSending || reconnecting) return;
+      if (!transport || !isConnected || isSending || reconnecting || !bootReady) return;
       const panKey = firmwareV2 ? desiredPan : Math.round(desiredPan);
       const tiltKey = firmwareV2 ? desiredTilt : Math.round(desiredTilt);
       const panDirty = panKey !== lastSentPan;
@@ -2263,26 +2268,46 @@
       sendCommand(`SPEED ${degPerSec}`);
     }
 
+    function markBootReady() {
+      clearTimeout(bootTimer);
+      bootTimer = null;
+      if (bootReady) return;
+      bootReady = true;
+      awaitingAckSince = 0;
+      if (isConnected && !reconnecting) {
+        syncFirmwareSpeed();
+        flushServoSend();
+      }
+    }
+
+    function beginBootGrace() {
+      bootReady = false;
+      clearTimeout(bootTimer);
+      bootTimer = setTimeout(markBootReady, 2200);
+    }
+
     function handleSerialLine(line) {
       const message = line.trim();
       if (!message) return;
       awaitingAckSince = 0;
       reconnectCount = 0;
-      if (message.includes("ready") && isConnected && performance.now() - connectedAt > 2500) {
-        addLog("Uno rebooted (5V power dip — external 5V supply helps under load).", "error");
-        lastSentPan = null;
-        lastSentTilt = null;
-        syncFirmwareSpeed();
-        flushServoSend();
+      const isReadyBanner = message.includes("ready");
+      if (message.includes("ready v2") || message.startsWith("OK M ") || message.startsWith("OK SPEED ")) {
+        if (!firmwareV2) {
+          firmwareV2 = true;
+          transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · Smooth v2.3`;
+        }
       }
-      if (!firmwareV2 && (message.includes("ready v2") || message.startsWith("OK M ") || message.startsWith("OK SPEED "))) {
-        firmwareV2 = true;
-        transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · Smooth v2.3`;
-        syncFirmwareSpeed();
-        if (lastSentPan === null || lastSentTilt === null) flushServoSend();
-      } else if (message.includes("ready v2") && lastSentPan === null) {
-        syncFirmwareSpeed();
-        flushServoSend();
+      if (isReadyBanner && isConnected) {
+        if (!bootReady) {
+          markBootReady();
+        } else if (performance.now() - connectedAt > 2600) {
+          addLog("Uno rebooted (5V power dip — external 5V supply helps under load).", "error");
+          lastSentPan = null;
+          lastSentTilt = null;
+          syncFirmwareSpeed();
+          flushServoSend();
+        }
       }
       const kind = message.startsWith("OK") ? "success" : message.startsWith("ERR") ? "error" : "";
       const isStreamAck = message.startsWith("OK M ") || message.startsWith("OK PAN ") || message.startsWith("OK TILT ");
@@ -2386,6 +2411,7 @@
         lastSentTilt = null;
         isSending = false;
         reconnecting = false;
+        beginBootGrace();
         connectionText.textContent = "Uno connected";
         addLog("Auto-reconnected to Uno.", "success");
       } catch (error) {
@@ -2397,7 +2423,7 @@
     }
 
     setInterval(() => {
-      if (!isConnected || !transport || !transport.reconnect || reconnecting || closingTransport) return;
+      if (!isConnected || !transport || !transport.reconnect || reconnecting || closingTransport || !bootReady) return;
       if (awaitingAckSince > 0 && performance.now() - awaitingAckSince > ACK_TIMEOUT_MS) {
         attemptSoftReconnect();
       }
@@ -2524,6 +2550,7 @@
         desiredPan = Number(panSlider.value);
         desiredTilt = Number(tiltSlider.value);
         setConnection(true, "Uno connected");
+        beginBootGrace();
         addLog("Connected at 9600 baud.", "success");
       } catch (error) {
         if (transport) {
