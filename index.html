@@ -928,11 +928,11 @@
     const reactionButtons = Array.from(document.querySelectorAll("[data-reaction]"));
     const textEncoder = new TextEncoder();
 
-    const MIN_SEND_INTERVAL_MS = 26;
+    const MIN_SEND_INTERVAL_MS = 38;
     const WRITE_TIMEOUT_MS = 700;
     const PROBE_DELAY_MS = 1400;
     const ACK_TIMEOUT_MS = 2400;
-    const SPEED_DEG_MAP = { 0: 0, 360: 300, 850: 110 };
+    const SPEED_DEG_MAP = { 0: 0, 360: 280, 850: 110 };
     const PRESETS_KEY = "orbit_presets_v1";
     const DEFAULT_PRESETS = [
       { id: "center", name: "Center", pan: 90, tilt: 90, builtin: true },

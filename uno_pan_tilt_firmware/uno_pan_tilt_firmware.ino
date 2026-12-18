@@ -18,21 +18,24 @@ const float MIN_PULSE_US = 544.0f;
 const float MAX_PULSE_US = 2400.0f;
 const float US_PER_DEG = (MAX_PULSE_US - MIN_PULSE_US) / 180.0f;
 
-const unsigned long UPDATE_INTERVAL_US = 5000UL; // 200 Hz microsecond interpolation
+const unsigned long UPDATE_INTERVAL_US = 5000UL; // 200 Hz servo interpolation
+const unsigned long STREAM_GLIDE_MS = 46UL;    // Bridges 38ms serial packets cleanly
 
-Servo panServo;
-Servo tiltServo;
+struct AxisState {
+  Servo servo;
+  float currentUs;
+  float startUs;
+  float targetUs;
+  unsigned long moveStartMs;
+  unsigned long moveDurationMs;
+  int lastWrittenUs;
+};
 
-float currentPanUs;
-float currentTiltUs;
-float targetPanUs;
-float targetTiltUs;
-int lastWrittenPanUs = -1;
-int lastWrittenTiltUs = -1;
+AxisState panAxis;
+AxisState tiltAxis;
 
-// Continuous exponential microsecond smoothing (avoids stop-start stick-slip)
 bool instantMode = false;
-float maxSpeedUsPerSec = 300.0f * US_PER_DEG;
+float maxSpeedUsPerMs = (280.0f * US_PER_DEG) / 1000.0f;
 
 unsigned long lastUpdateMicros = 0;
 char inputLine[40];
@@ -40,6 +43,68 @@ byte inputLength = 0;
 
 float angleToUs(float angle) {
   return MIN_PULSE_US + (angle / 180.0f) * (MAX_PULSE_US - MIN_PULSE_US);
+}
+
+void writeAxisUs(AxisState &ax, float us) {
+  int outUs = (int)(us + 0.5f);
+  if (outUs != ax.lastWrittenUs) {
+    ax.servo.writeMicroseconds(outUs);
+    ax.lastWrittenUs = outUs;
+  }
+}
+
+void setAxisTarget(AxisState &ax, float newTargetUs) {
+  if (instantMode) {
+    ax.currentUs = ax.startUs = ax.targetUs = newTargetUs;
+    ax.moveDurationMs = 0;
+    writeAxisUs(ax, newTargetUs);
+    return;
+  }
+
+  if (fabsf(newTargetUs - ax.targetUs) < 0.5f) {
+    return;
+  }
+
+  float dist = fabsf(newTargetUs - ax.currentUs);
+  if (dist < 0.8f) {
+    ax.currentUs = ax.startUs = ax.targetUs = newTargetUs;
+    ax.moveDurationMs = 0;
+    writeAxisUs(ax, newTargetUs);
+    return;
+  }
+
+  ax.startUs = ax.currentUs;
+  ax.targetUs = newTargetUs;
+  unsigned long neededMs = (unsigned long)(dist / maxSpeedUsPerMs + 0.5f);
+  ax.moveDurationMs = (neededMs > STREAM_GLIDE_MS) ? neededMs : STREAM_GLIDE_MS;
+  ax.moveStartMs = millis();
+}
+
+void updateAxis(AxisState &ax, unsigned long nowMs) {
+  if (instantMode || ax.moveDurationMs == 0) {
+    return;
+  }
+  unsigned long elapsed = (unsigned long)(nowMs - ax.moveStartMs);
+  if (elapsed >= ax.moveDurationMs) {
+    ax.currentUs = ax.targetUs;
+    ax.moveDurationMs = 0;
+  } else {
+    float t = (float)elapsed / (float)ax.moveDurationMs;
+    ax.currentUs = ax.startUs + (ax.targetUs - ax.startUs) * t;
+  }
+  writeAxisUs(ax, ax.currentUs);
+}
+
+void updateServos() {
+  unsigned long nowUs = micros();
+  if ((unsigned long)(nowUs - lastUpdateMicros) < UPDATE_INTERVAL_US) {
+    return;
+  }
+  lastUpdateMicros = nowUs;
+
+  unsigned long nowMs = millis();
+  updateAxis(panAxis, nowMs);
+  updateAxis(tiltAxis, nowMs);
 }
 
 void printHelp() {
@@ -53,66 +118,12 @@ bool parseAngle(char *value, float minimum, float maximum, float &angle) {
 
   char *end;
   double parsed = strtod(value, &end);
-  if (*end != '\0' || parsed < minimum || parsed > maximum) {
+  if (*end != '\0' || !isfinite(parsed) || parsed < minimum || parsed > maximum) {
     return false;
   }
 
   angle = (float)parsed;
   return true;
-}
-
-float stepServo(float current, float target, float maxVel, float dt) {
-  if (instantMode) {
-    return target;
-  }
-  float diff = target - current;
-  if (fabsf(diff) <= 0.8f) {
-    return target;
-  }
-
-  float alpha = 0.18f * (dt / 0.005f);
-  if (alpha > 0.6f) alpha = 0.6f;
-  float step = diff * alpha;
-
-  float minStep = 240.0f * dt;
-  if (fabsf(step) < minStep && fabsf(diff) >= minStep) {
-    step = (diff > 0.0f) ? minStep : -minStep;
-  }
-
-  float maxStep = maxVel * dt;
-  if (step > maxStep) step = maxStep;
-  if (step < -maxStep) step = -maxStep;
-
-  float next = current + step;
-  if ((diff > 0.0f && next > target) || (diff < 0.0f && next < target)) {
-    return target;
-  }
-  return next;
-}
-
-void updateServos() {
-  unsigned long now = micros();
-  if ((unsigned long)(now - lastUpdateMicros) < UPDATE_INTERVAL_US) {
-    return;
-  }
-  float dt = (float)(unsigned long)(now - lastUpdateMicros) * 1e-6f;
-  if (dt > 0.05f) dt = 0.005f;
-  lastUpdateMicros = now;
-
-  currentPanUs = stepServo(currentPanUs, targetPanUs, maxSpeedUsPerSec, dt);
-  currentTiltUs = stepServo(currentTiltUs, targetTiltUs, maxSpeedUsPerSec, dt);
-
-  int panOut = (int)(currentPanUs + 0.5f);
-  int tiltOut = (int)(currentTiltUs + 0.5f);
-
-  if (panOut != lastWrittenPanUs) {
-    panServo.writeMicroseconds(panOut);
-    lastWrittenPanUs = panOut;
-  }
-  if (tiltOut != lastWrittenTiltUs) {
-    tiltServo.writeMicroseconds(tiltOut);
-    lastWrittenTiltUs = tiltOut;
-  }
 }
 
 void handleCommand(char *line) {
@@ -135,8 +146,9 @@ void handleCommand(char *line) {
   }
 
   if (strcmp(command, "CENTER") == 0 && arg1 == NULL) {
-    targetPanUs = angleToUs(CENTER_ANGLE);
-    targetTiltUs = angleToUs(CENTER_ANGLE);
+    float centerUs = angleToUs(CENTER_ANGLE);
+    setAxisTarget(panAxis, centerUs);
+    setAxisTarget(tiltAxis, centerUs);
     Serial.println(F("OK CENTER"));
     return;
   }
@@ -156,8 +168,8 @@ void handleCommand(char *line) {
       Serial.println(F("ERR Range: PAN 0-180, TILT 60-120."));
       return;
     }
-    targetPanUs = angleToUs(p);
-    targetTiltUs = angleToUs(t);
+    setAxisTarget(panAxis, angleToUs(p));
+    setAxisTarget(tiltAxis, angleToUs(t));
     Serial.println(F("OK"));
     return;
   }
@@ -173,7 +185,7 @@ void handleCommand(char *line) {
       Serial.println(F("ERR PAN range is 0-180."));
       return;
     }
-    targetPanUs = angleToUs(angle);
+    setAxisTarget(panAxis, angleToUs(angle));
     Serial.print(F("OK PAN "));
     Serial.println(angle, 1);
     return;
@@ -184,7 +196,7 @@ void handleCommand(char *line) {
       Serial.println(F("ERR TILT range is 60-120."));
       return;
     }
-    targetTiltUs = angleToUs(angle);
+    setAxisTarget(tiltAxis, angleToUs(angle));
     Serial.print(F("OK TILT "));
     Serial.println(angle, 1);
     return;
@@ -200,7 +212,7 @@ void handleCommand(char *line) {
       instantMode = true;
     } else {
       instantMode = false;
-      maxSpeedUsPerSec = spd * US_PER_DEG;
+      maxSpeedUsPerMs = (spd * US_PER_DEG) / 1000.0f;
     }
     Serial.print(F("OK SPEED "));
     Serial.println(spd, 0);
@@ -210,18 +222,20 @@ void handleCommand(char *line) {
   Serial.println(F("ERR Unknown command. Send HELP."));
 }
 
+void initAxis(AxisState &ax, byte pin, float startAngle) {
+  float us = angleToUs(startAngle);
+  ax.currentUs = ax.startUs = ax.targetUs = us;
+  ax.moveStartMs = 0;
+  ax.moveDurationMs = 0;
+  ax.lastWrittenUs = -1;
+  ax.servo.attach(pin);
+  writeAxisUs(ax, us);
+}
+
 void setup() {
   Serial.begin(9600);
-  currentPanUs = targetPanUs = angleToUs(CENTER_ANGLE);
-  currentTiltUs = targetTiltUs = angleToUs(CENTER_ANGLE);
-
-  lastWrittenPanUs = (int)(currentPanUs + 0.5f);
-  lastWrittenTiltUs = (int)(currentTiltUs + 0.5f);
-
-  panServo.attach(PAN_PIN);
-  tiltServo.attach(TILT_PIN);
-  panServo.writeMicroseconds(lastWrittenPanUs);
-  tiltServo.writeMicroseconds(lastWrittenTiltUs);
+  initAxis(panAxis, PAN_PIN, CENTER_ANGLE);
+  initAxis(tiltAxis, TILT_PIN, CENTER_ANGLE);
 
   lastUpdateMicros = micros();
   Serial.println(F("UNO pan/tilt ready v2; PAN=D5, TILT=D2"));
