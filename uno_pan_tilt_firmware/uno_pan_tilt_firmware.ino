@@ -34,8 +34,8 @@ struct AxisState {
 AxisState panAxis;
 AxisState tiltAxis;
 
-bool instantMode = false;
-float maxSpeedUsPerMs = (280.0f * US_PER_DEG) / 1000.0f;
+bool instantMode = true;
+float maxSpeedUsPerMs = (400.0f * US_PER_DEG) / 1000.0f;
 
 unsigned long lastUpdateMicros = 0;
 char inputLine[40];
@@ -233,12 +233,12 @@ void initAxis(AxisState &ax, byte pin, float startAngle) {
 }
 
 void setup() {
-  Serial.begin(9600);
+  Serial.begin(115200);
   initAxis(panAxis, PAN_PIN, CENTER_ANGLE);
   initAxis(tiltAxis, TILT_PIN, CENTER_ANGLE);
 
   lastUpdateMicros = micros();
-  Serial.println(F("UNO pan/tilt ready v2; PAN=D5, TILT=D2"));
+  Serial.println(F("UNO pan/tilt ready v2.4 (115200); PAN=D5, TILT=D2"));
   printHelp();
 }
 

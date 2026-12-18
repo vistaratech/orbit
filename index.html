@@ -671,7 +671,7 @@
               <div class="angle-readout"><output class="angle-value" id="panValue" for="panSlider">90</output><span class="angle-unit">°</span></div>
             </div>
             <div class="range-wrap">
-              <input id="panSlider" aria-label="Pan angle" type="range" min="0" max="180" value="90" disabled>
+              <input id="panSlider" aria-label="Pan angle" type="range" min="0" max="180" step="0.5" value="90" disabled>
               <div class="range-labels"><span>0° · LEFT</span><span>90° · CENTER</span><span>180° · RIGHT</span></div>
             </div>
             <div class="step-row">
@@ -694,7 +694,7 @@
               <div class="angle-readout"><output class="angle-value" id="tiltValue" for="tiltSlider">90</output><span class="angle-unit">°</span></div>
             </div>
             <div class="range-wrap">
-              <input id="tiltSlider" aria-label="Tilt angle" type="range" min="60" max="120" value="90" disabled>
+              <input id="tiltSlider" aria-label="Tilt angle" type="range" min="60" max="120" step="0.5" value="90" disabled>
               <div class="range-labels"><span>60° · DOWN</span><span>90° · CENTER</span><span>120° · UP</span></div>
             </div>
             <div class="step-row">
@@ -713,7 +713,7 @@
               <div class="speed-group" role="group" aria-label="Preset motion speed">
                 <span class="speed-label">Speed</span>
                 <button class="mini-pill" type="button" data-speed="0">Instant</button>
-                <button class="mini-pill is-active" type="button" data-speed="360">Smooth</button>
+                <button class="mini-pill is-active" type="button" data-speed="420">Smooth</button>
                 <button class="mini-pill" type="button" data-speed="850">Cinematic</button>
               </div>
             </div>
@@ -877,9 +877,9 @@
         </section>
 
         <section class="console-card" aria-label="Serial activity">
-          <div class="console-head"><span class="console-title">Activity</span><span class="serial-speed" id="transportLabel">Serial · 9600 · v2.3</span></div>
+          <div class="console-head"><span class="console-title">Activity</span><span class="serial-speed" id="transportLabel">Serial · 115200 · Sync v2.4</span></div>
           <div class="console-log" id="consoleLog" role="log" aria-live="polite" aria-relevant="additions">
-            <div class="log-line"><span class="log-time">--:--:--</span><span>Ready to connect to your Uno (v2.3).</span></div>
+            <div class="log-line"><span class="log-time">--:--:--</span><span>Ready to connect to your Uno (v2.4 · 115200).</span></div>
           </div>
         </section>
       </div>
@@ -928,11 +928,10 @@
     const reactionButtons = Array.from(document.querySelectorAll("[data-reaction]"));
     const textEncoder = new TextEncoder();
 
-    const MIN_SEND_INTERVAL_MS = 38;
+    const MIN_SEND_INTERVAL_MS = 14;
     const WRITE_TIMEOUT_MS = 700;
     const PROBE_DELAY_MS = 1400;
     const ACK_TIMEOUT_MS = 2400;
-    const SPEED_DEG_MAP = { 0: 0, 360: 280, 850: 110 };
     const PRESETS_KEY = "orbit_presets_v1";
     const DEFAULT_PRESETS = [
       { id: "center", name: "Center", pan: 90, tilt: 90, builtin: true },
@@ -971,7 +970,7 @@
     let sendTimer = null;
 
     let dragMode = "steer";
-    let motionDurationMs = 360;
+    let motionDurationMs = 420;
     let visualPan = 90;
     let visualTilt = 90;
     let targetPan = 90;
@@ -1003,9 +1002,13 @@
     let deferredPrompt = null;
 
     let lastLogStreamKind = "";
+    let lastStreamLogAt = 0;
 
     function addLog(message, kind = "", streamTag = "") {
       if (streamTag && streamTag === lastLogStreamKind && consoleLog.lastElementChild) {
+        const now = performance.now();
+        if (now - lastStreamLogAt < 75) return;
+        lastStreamLogAt = now;
         const last = consoleLog.lastElementChild;
         last.className = `log-line ${kind}`.trim();
         last.firstElementChild.textContent = new Date().toLocaleTimeString([], { hour12: false });
@@ -1013,6 +1016,7 @@
         return;
       }
       lastLogStreamKind = streamTag;
+      if (streamTag) lastStreamLogAt = performance.now();
       const line = document.createElement("div");
       line.className = `log-line ${kind}`.trim();
       const time = document.createElement("span");
@@ -1108,8 +1112,8 @@
     function setAxes(pan, tilt, sendNow = true) {
       const clampedPan = Math.max(0, Math.min(180, pan));
       const clampedTilt = Math.max(60, Math.min(120, tilt));
-      panSlider.value = String(Math.round(clampedPan));
-      tiltSlider.value = String(Math.round(clampedTilt));
+      panSlider.value = String(Math.round(clampedPan * 2) / 2);
+      tiltSlider.value = String(Math.round(clampedTilt * 2) / 2);
       updatePreview(true, clampedPan, clampedTilt);
       if (sendNow) flushServoSend();
     }
@@ -1178,8 +1182,8 @@
 
     function flushServoSend() {
       if (!transport || !isConnected || isSending || reconnecting || !bootReady) return;
-      const panKey = firmwareV2 ? desiredPan : Math.round(desiredPan);
-      const tiltKey = firmwareV2 ? desiredTilt : Math.round(desiredTilt);
+      const panKey = firmwareV2 ? Math.round(desiredPan * 10) / 10 : Math.round(desiredPan);
+      const tiltKey = firmwareV2 ? Math.round(desiredTilt * 10) / 10 : Math.round(desiredTilt);
       const panDirty = panKey !== lastSentPan;
       const tiltDirty = tiltKey !== lastSentTilt;
       if (!panDirty && !tiltDirty) return;
@@ -1210,14 +1214,14 @@
         if (!transport || !isConnected || reconnecting) return;
         await writeWithTimeout(textEncoder.encode(payload));
         if (awaitingAckSince === 0) awaitingAckSince = performance.now();
-        commands.forEach(cmd => addLog(`→ ${cmd}`, "", "tx"));
+        commands.forEach(cmd => addLog(`→ ${cmd}`, "", "stream"));
       }).catch(error => {
         addLog(`Send failed: ${error.message}`, "error");
         handleTransportError("Connection error");
       }).finally(() => {
         isSending = false;
-        const curPanKey = firmwareV2 ? desiredPan : Math.round(desiredPan);
-        const curTiltKey = firmwareV2 ? desiredTilt : Math.round(desiredTilt);
+        const curPanKey = firmwareV2 ? Math.round(desiredPan * 10) / 10 : Math.round(desiredPan);
+        const curTiltKey = firmwareV2 ? Math.round(desiredTilt * 10) / 10 : Math.round(desiredTilt);
         if (isConnected && !reconnecting && (curPanKey !== lastSentPan || curTiltKey !== lastSentTilt)) {
           flushServoSend();
         }
@@ -1330,24 +1334,20 @@
       updateStopButton();
       requestDraw();
 
-      if (firmwareV2 && isConnected) sendCommand("SPEED 280");
       for (const [p, t, dur] of def.steps) {
         if (token !== activeReactionToken) {
-          syncFirmwareSpeed();
           return;
         }
         await moveSmoothTo(p, t, dur);
       }
 
       if (token !== activeReactionToken) {
-        syncFirmwareSpeed();
         return;
       }
       runningReaction = null;
       reactionButtons.forEach(b => b.classList.remove("is-running"));
       if (name !== "sleep") eyeExpression = "normal";
       reactionStatus.textContent = name === "sleep" ? "Sleeping" : "Ready";
-      syncFirmwareSpeed();
       updateStopButton();
       requestDraw();
     }
@@ -1933,8 +1933,8 @@
         mode: orbitAction ? "orbit" : "steer",
         startX: e.clientX,
         startY: e.clientY,
-        startPan: Number(panSlider.value),
-        startTilt: Number(tiltSlider.value),
+        startPan: desiredPan,
+        startTilt: desiredTilt,
         startAz: targetAzimuth,
         startEl: targetElevation
       };
@@ -1953,9 +1953,9 @@
         viewButtons.forEach(btn => btn.classList.remove("is-active"));
         requestDraw();
       } else {
-        const nextPan = Math.max(0, Math.min(180, Math.round(pointerState.startPan + dx * 0.72)));
-        const nextTilt = Math.max(60, Math.min(120, Math.round(pointerState.startTilt - dy * 0.42)));
-        if (nextPan !== Number(panSlider.value) || nextTilt !== Number(tiltSlider.value)) {
+        const nextPan = Math.max(0, Math.min(180, Math.round((pointerState.startPan + dx * 0.72) * 10) / 10));
+        const nextTilt = Math.max(60, Math.min(120, Math.round((pointerState.startTilt - dy * 0.42) * 10) / 10));
+        if (nextPan !== desiredPan || nextTilt !== desiredTilt) {
           setAxes(nextPan, nextTilt, true);
         }
       }
@@ -2009,8 +2009,8 @@
         dx = (dx / dist) * maxR;
         dy = (dy / dist) * maxR;
       }
-      const nextPan = Math.round(90 + (dx / maxR) * 90);
-      const nextTilt = Math.round(90 - (dy / maxR) * 30);
+      const nextPan = Math.round((90 + (dx / maxR) * 90) * 10) / 10;
+      const nextTilt = Math.round((90 - (dy / maxR) * 30) * 10) / 10;
       setAxes(nextPan, nextTilt, true);
     }
 
@@ -2269,8 +2269,8 @@
     // --- Serial + Android WebUSB Transport ---
     function syncFirmwareSpeed() {
       if (!firmwareV2 || !isConnected) return;
-      const degPerSec = SPEED_DEG_MAP[motionDurationMs] !== undefined ? SPEED_DEG_MAP[motionDurationMs] : 300;
-      sendCommand(`SPEED ${degPerSec}`);
+      // Keep Arduino in real-time direct mode so hardware tracks 3D UI frame-for-frame
+      sendCommand("SPEED 0");
     }
 
     function markBootReady() {
@@ -2302,7 +2302,7 @@
       if (message.includes("ready v2") || message === "OK" || message.startsWith("OK M ") || message.startsWith("OK SPEED ")) {
         if (!firmwareV2) {
           firmwareV2 = true;
-          transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · Smooth v2.3`;
+          transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · 115200 · Sync v2.4`;
         }
       }
       if (isReadyBanner && isConnected) {
@@ -2318,12 +2318,16 @@
       }
       const kind = message.startsWith("OK") ? "success" : message.startsWith("ERR") ? "error" : "";
       const isStreamAck = message === "OK" || message.startsWith("OK M ") || message.startsWith("OK PAN ") || message.startsWith("OK TILT ");
-      addLog(`← ${message}`, kind, isStreamAck ? "rx" : "");
+      if (!isStreamAck) {
+        addLog(`← ${message}`, kind);
+      } else if (lastLogStreamKind !== "stream") {
+        addLog(`← ${message}`, kind, "stream");
+      }
     }
 
     async function connectWebSerial() {
       const port = await navigator.serial.requestPort();
-      const serialCfg = { baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none", bufferSize: 1024 };
+      const serialCfg = { baudRate: 115200, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none", bufferSize: 512 };
       await port.open(serialCfg);
       try {
         await port.setSignals({ dataTerminalReady: true, requestToSend: false });
@@ -2365,7 +2369,7 @@
 
       let readPromise = startReadLoop();
 
-      transportLabel.textContent = "Web Serial · 9600 · v2.3";
+      transportLabel.textContent = "Web Serial · 115200 · v2.4";
       return {
         kind: "serial",
         writeBytes: bytes => writer.write(bytes),
@@ -2436,7 +2440,7 @@
       const elapsed = performance.now() - awaitingAckSince;
       if (!probeSent && elapsed > PROBE_DELAY_MS) {
         probeSent = true;
-        const probeCmd = hasPing ? "PING" : (firmwareV2 ? `SPEED ${SPEED_DEG_MAP[motionDurationMs] ?? 300}` : "HELP");
+        const probeCmd = hasPing ? "PING" : (firmwareV2 ? "SPEED 0" : "HELP");
         writeQueue = writeQueue.then(() => {
           if (!transport || !isConnected || reconnecting) return;
           return writeWithTimeout(textEncoder.encode(`${probeCmd}\n`));
@@ -2471,27 +2475,27 @@
 
       const vid = device.vendorId;
       if (vid === 0x1A86) {
-        // CH340 @ 9600 baud
+        // CH340 @ 115200 baud
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0xA1, value: 0xC29C, index: 0xB2B9 });
-        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x9A, value: 0x1312, index: 0xB282 });
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x9A, value: 0x1312, index: 0xCC83 });
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x9A, value: 0x0F2C, index: 0x0008 });
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0xA4, value: 0xFF, index: 0 });
       } else if (vid === 0x10C4) {
-        // CP2102 @ 9600 baud
+        // CP2102 @ 115200 baud
         await device.controlTransferOut({ requestType: "vendor", recipient: "interface", request: 0x00, value: 0x01, index: dataIface.interfaceNumber });
-        const baud = new Uint8Array([0x80, 0x25, 0x00, 0x00]); // 9600 LE
+        const baud = new Uint8Array([0x00, 0xC2, 0x01, 0x00]); // 115200 LE
         await device.controlTransferOut({ requestType: "vendor", recipient: "interface", request: 0x1E, value: 0, index: dataIface.interfaceNumber }, baud);
         await device.controlTransferOut({ requestType: "vendor", recipient: "interface", request: 0x07, value: 0x0303, index: dataIface.interfaceNumber });
       } else if (vid === 0x0403) {
-        // FTDI @ 9600 baud
+        // FTDI @ 115200 baud
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x00, value: 0, index: 0 });
-        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x03, value: 0x4138, index: 0 });
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x03, value: 0x001A, index: 0 });
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x04, value: 0x0008, index: 0 });
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x01, value: 0x0303, index: 0 });
       } else {
-        // CDC-ACM (Official Uno) @ 9600 8N1
+        // CDC-ACM (Official Uno) @ 115200 8N1
         const ctrlIface = ifaces[0].interfaceNumber;
-        const lineCoding = new Uint8Array([0x80, 0x25, 0x00, 0x00, 0x00, 0x00, 0x08]);
+        const lineCoding = new Uint8Array([0x00, 0xC2, 0x01, 0x00, 0x00, 0x00, 0x08]);
         await device.controlTransferOut({ requestType: "class", recipient: "interface", request: 0x20, value: 0, index: ctrlIface }, lineCoding);
         await device.controlTransferOut({ requestType: "class", recipient: "interface", request: 0x22, value: 0x03, index: ctrlIface });
       }
@@ -2521,7 +2525,7 @@
         }
       })();
 
-      transportLabel.textContent = "WebUSB OTG · 9600 baud";
+      transportLabel.textContent = "WebUSB OTG · 115200 baud";
       return {
         kind: "usb",
         writeBytes: bytes => device.transferOut(outEp.endpointNumber, bytes),
@@ -2570,7 +2574,7 @@
         desiredTilt = Number(tiltSlider.value);
         setConnection(true, "Uno connected");
         beginBootGrace();
-        addLog("Connected at 9600 baud.", "success");
+        addLog("Connected at 115200 baud.", "success");
       } catch (error) {
         if (transport) {
           try { await transport.close(); } catch {}
@@ -2600,7 +2604,6 @@
       btn.addEventListener("click", () => {
         motionDurationMs = Number(btn.dataset.speed);
         speedButtons.forEach(b => b.classList.toggle("is-active", b === btn));
-        syncFirmwareSpeed();
       });
     });
 
@@ -2652,7 +2655,7 @@
         tiltSlider.value = "90";
         lastSentPan = 90;
         lastSentTilt = 90;
-        updatePreview(false);
+        updatePreview(true);
         await sendCommand("CENTER");
       }
     });
@@ -2729,7 +2732,7 @@
       compatNote.textContent = "Open this page over localhost or HTTPS to enable USB connection.";
       addLog("Secure context required: use localhost or HTTPS.", "error");
     } else if (!hasSerial && hasUsb) {
-      transportLabel.textContent = "WebUSB OTG · 9600 baud";
+      transportLabel.textContent = "WebUSB OTG · 115200 baud";
       compatNote.textContent = "Android WebUSB mode ready. Plug Arduino Uno via USB OTG cable.";
     }
 
