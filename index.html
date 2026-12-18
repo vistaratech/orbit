@@ -878,9 +878,9 @@
         </section>
 
         <section class="console-card" aria-label="Serial activity">
-          <div class="console-head"><span class="console-title">Activity</span><span class="serial-speed" id="transportLabel">Serial · 9600 baud</span></div>
+          <div class="console-head"><span class="console-title">Activity</span><span class="serial-speed" id="transportLabel">Serial · 9600 · v2.3</span></div>
           <div class="console-log" id="consoleLog" role="log" aria-live="polite" aria-relevant="additions">
-            <div class="log-line"><span class="log-time">--:--:--</span><span>Ready to connect to your Uno.</span></div>
+            <div class="log-line"><span class="log-time">--:--:--</span><span>Ready to connect to your Uno (v2.3).</span></div>
           </div>
         </section>
       </div>
@@ -929,8 +929,9 @@
     const reactionButtons = Array.from(document.querySelectorAll("[data-reaction]"));
     const textEncoder = new TextEncoder();
 
-    const MIN_SEND_INTERVAL_MS = 30;
+    const MIN_SEND_INTERVAL_MS = 38;
     const WRITE_TIMEOUT_MS = 700;
+    const ACK_TIMEOUT_MS = 1600;
     const SPEED_DEG_MAP = { 0: 320, 360: 220, 850: 75 };
     const PRESETS_KEY = "orbit_presets_v1";
     const DEFAULT_PRESETS = [
@@ -947,11 +948,15 @@
       back: { azimuth: 2.74, elevation: 0.32, dist: 3.55 }
     };
 
-    let transport = null; // { kind: "serial" | "usb", writeBytes, close }
+    let transport = null; // { kind: "serial" | "usb", writeBytes, close, reconnect? }
     let writeQueue = Promise.resolve();
     let isConnected = false;
     let connectedAt = 0;
     let firmwareV2 = false;
+    let awaitingAckSince = 0;
+    let reconnecting = false;
+    let reconnectCount = 0;
+    let lastReconnectAt = 0;
 
     let desiredPan = 90;
     let desiredTilt = 90;
@@ -1046,6 +1051,7 @@
         sendTimer = null;
         lastSentPan = null;
         lastSentTilt = null;
+        awaitingAckSince = 0;
         firmwareV2 = false;
       }
       updateStageHint();
@@ -1148,10 +1154,11 @@
     }
 
     async function sendCommand(command) {
-      if (!transport || !isConnected) return;
+      if (!transport || !isConnected || reconnecting) return;
       writeQueue = writeQueue.then(async () => {
-        if (!transport || !isConnected) return;
+        if (!transport || !isConnected || reconnecting) return;
         await writeWithTimeout(textEncoder.encode(`${command}\n`));
+        if (awaitingAckSince === 0) awaitingAckSince = performance.now();
         addLog(`→ ${command}`);
       }).catch(error => {
         addLog(`Send failed: ${error.message}`, "error");
@@ -1161,7 +1168,7 @@
     }
 
     function flushServoSend() {
-      if (!transport || !isConnected || isSending) return;
+      if (!transport || !isConnected || isSending || reconnecting) return;
       const panKey = firmwareV2 ? desiredPan : Math.round(desiredPan);
       const tiltKey = firmwareV2 ? desiredTilt : Math.round(desiredTilt);
       const panDirty = panKey !== lastSentPan;
@@ -1191,8 +1198,9 @@
       lastSendTime = performance.now();
 
       writeQueue = writeQueue.then(async () => {
-        if (!transport || !isConnected) return;
+        if (!transport || !isConnected || reconnecting) return;
         await writeWithTimeout(textEncoder.encode(payload));
+        if (awaitingAckSince === 0) awaitingAckSince = performance.now();
         commands.forEach(cmd => addLog(`→ ${cmd}`, "", "tx"));
       }).catch(error => {
         addLog(`Send failed: ${error.message}`, "error");
@@ -1201,7 +1209,7 @@
         isSending = false;
         const curPanKey = firmwareV2 ? desiredPan : Math.round(desiredPan);
         const curTiltKey = firmwareV2 ? desiredTilt : Math.round(desiredTilt);
-        if (isConnected && (curPanKey !== lastSentPan || curTiltKey !== lastSentTilt)) {
+        if (isConnected && !reconnecting && (curPanKey !== lastSentPan || curTiltKey !== lastSentTilt)) {
           flushServoSend();
         }
       });
@@ -2259,6 +2267,8 @@
     function handleSerialLine(line) {
       const message = line.trim();
       if (!message) return;
+      awaitingAckSince = 0;
+      reconnectCount = 0;
       if (message.includes("ready") && isConnected && performance.now() - connectedAt > 2500) {
         addLog("Uno rebooted (5V power dip — external 5V supply helps under load).", "error");
         lastSentPan = null;
@@ -2268,8 +2278,12 @@
       }
       if (!firmwareV2 && (message.includes("ready v2") || message.startsWith("OK M ") || message.startsWith("OK SPEED "))) {
         firmwareV2 = true;
-        transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · Smooth v2`;
+        transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · Smooth v2.3`;
         syncFirmwareSpeed();
+        if (lastSentPan === null || lastSentTilt === null) flushServoSend();
+      } else if (message.includes("ready v2") && lastSentPan === null) {
+        syncFirmwareSpeed();
+        flushServoSend();
       }
       const kind = message.startsWith("OK") ? "success" : message.startsWith("ERR") ? "error" : "";
       const isStreamAck = message.startsWith("OK M ") || message.startsWith("OK PAN ") || message.startsWith("OK TILT ");
@@ -2278,47 +2292,66 @@
 
     async function connectWebSerial() {
       const port = await navigator.serial.requestPort();
-      await port.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none", bufferSize: 1024 });
+      const serialCfg = { baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none", bufferSize: 1024 };
+      await port.open(serialCfg);
       try {
         await port.setSignals({ dataTerminalReady: true, requestToSend: false });
       } catch {}
 
-      const writer = port.writable.getWriter();
+      let writer = port.writable.getWriter();
       let serialOpen = true;
       let activeReader = null;
       let buffer = "";
 
-      const readPromise = (async () => {
+      function startReadLoop() {
         const decoder = new TextDecoder();
-        try {
-          while (port.readable && serialOpen) {
-            activeReader = port.readable.getReader();
-            try {
-              while (serialOpen) {
-                const { value, done } = await activeReader.read();
-                if (done) break;
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split(/\r?\n/);
-                buffer = lines.pop();
-                lines.forEach(handleSerialLine);
+        return (async () => {
+          try {
+            while (port.readable && serialOpen) {
+              activeReader = port.readable.getReader();
+              try {
+                while (serialOpen) {
+                  const { value, done } = await activeReader.read();
+                  if (done) break;
+                  buffer += decoder.decode(value, { stream: true });
+                  const lines = buffer.split(/\r?\n/);
+                  buffer = lines.pop();
+                  lines.forEach(handleSerialLine);
+                }
+              } finally {
+                try { activeReader.releaseLock(); } catch {}
+                activeReader = null;
               }
-            } finally {
-              try { activeReader.releaseLock(); } catch {}
-              activeReader = null;
+            }
+          } catch (error) {
+            if (serialOpen && isConnected && !reconnecting) {
+              addLog(`Serial read failed: ${error.message}`, "error");
+              handleTransportError("Connection lost");
             }
           }
-        } catch (error) {
-          if (serialOpen && isConnected) {
-            addLog(`Serial read failed: ${error.message}`, "error");
-            handleTransportError("Connection lost");
-          }
-        }
-      })();
+        })();
+      }
 
-      transportLabel.textContent = "Web Serial · 9600 baud";
+      let readPromise = startReadLoop();
+
+      transportLabel.textContent = "Web Serial · 9600 · v2.3";
       return {
         kind: "serial",
         writeBytes: bytes => writer.write(bytes),
+        reconnect: async () => {
+          serialOpen = false;
+          try { if (activeReader) await activeReader.cancel(); } catch {}
+          try { await readPromise; } catch {}
+          try { writer.releaseLock(); } catch {}
+          try { await port.close(); } catch {}
+          await new Promise(r => setTimeout(r, 220));
+          await port.open(serialCfg);
+          try { await port.setSignals({ dataTerminalReady: true, requestToSend: false }); } catch {}
+          writer = port.writable.getWriter();
+          serialOpen = true;
+          buffer = "";
+          readPromise = startReadLoop();
+        },
         close: async () => {
           serialOpen = false;
           try { if (activeReader) await activeReader.cancel(); } catch {}
@@ -2328,6 +2361,48 @@
         }
       };
     }
+
+    async function attemptSoftReconnect() {
+      if (!isConnected || !transport || !transport.reconnect || reconnecting || closingTransport) return;
+      if (performance.now() - lastReconnectAt > 30000) reconnectCount = 0;
+      if (reconnectCount >= 3) {
+        addLog("Uno stopped replying repeatedly (check USB cable or external 5V servo power).", "error");
+        await handleTransportError("Uno unresponsive");
+        return;
+      }
+      reconnecting = true;
+      reconnectCount++;
+      lastReconnectAt = performance.now();
+      isSending = true;
+      clearTimeout(sendTimer);
+      sendTimer = null;
+      connectionText.textContent = "Reconnecting…";
+      addLog("No reply from Uno (CH340/power stall) — auto-reconnecting…", "error");
+      try {
+        await Promise.race([writeQueue, new Promise(r => setTimeout(r, 600))]);
+        await transport.reconnect();
+        connectedAt = performance.now();
+        awaitingAckSince = 0;
+        lastSentPan = null;
+        lastSentTilt = null;
+        isSending = false;
+        reconnecting = false;
+        connectionText.textContent = "Uno connected";
+        addLog("Auto-reconnected to Uno.", "success");
+      } catch (error) {
+        reconnecting = false;
+        isSending = false;
+        addLog(`Auto-reconnect failed: ${error.message}`, "error");
+        await handleTransportError("Connection lost");
+      }
+    }
+
+    setInterval(() => {
+      if (!isConnected || !transport || !transport.reconnect || reconnecting || closingTransport) return;
+      if (awaitingAckSince > 0 && performance.now() - awaitingAckSince > ACK_TIMEOUT_MS) {
+        attemptSoftReconnect();
+      }
+    }, 400);
 
     async function connectWebUSB() {
       const filters = [
