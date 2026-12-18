@@ -928,11 +928,11 @@
     const reactionButtons = Array.from(document.querySelectorAll("[data-reaction]"));
     const textEncoder = new TextEncoder();
 
-    const MIN_SEND_INTERVAL_MS = 40;
+    const MIN_SEND_INTERVAL_MS = 26;
     const WRITE_TIMEOUT_MS = 700;
     const PROBE_DELAY_MS = 1400;
     const ACK_TIMEOUT_MS = 2400;
-    const SPEED_DEG_MAP = { 0: 240, 360: 150, 850: 70 };
+    const SPEED_DEG_MAP = { 0: 380, 360: 280, 850: 110 };
     const PRESETS_KEY = "orbit_presets_v1";
     const DEFAULT_PRESETS = [
       { id: "center", name: "Center", pan: 90, tilt: 90, builtin: true },
@@ -2269,7 +2269,7 @@
     // --- Serial + Android WebUSB Transport ---
     function syncFirmwareSpeed() {
       if (!firmwareV2 || !isConnected) return;
-      const degPerSec = SPEED_DEG_MAP[motionDurationMs] || 220;
+      const degPerSec = SPEED_DEG_MAP[motionDurationMs] || 280;
       sendCommand(`SPEED ${degPerSec}`);
     }
 
@@ -2436,7 +2436,7 @@
       const elapsed = performance.now() - awaitingAckSince;
       if (!probeSent && elapsed > PROBE_DELAY_MS) {
         probeSent = true;
-        const probeCmd = hasPing ? "PING" : (firmwareV2 ? `SPEED ${SPEED_DEG_MAP[motionDurationMs] || 150}` : "HELP");
+        const probeCmd = hasPing ? "PING" : (firmwareV2 ? `SPEED ${SPEED_DEG_MAP[motionDurationMs] || 280}` : "HELP");
         writeQueue = writeQueue.then(() => {
           if (!transport || !isConnected || reconnecting) return;
           return writeWithTimeout(textEncoder.encode(`${probeCmd}\n`));

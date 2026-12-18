@@ -32,9 +32,9 @@ float tiltVelocity = 0.0f;
 int lastWrittenPanUs = -1;
 int lastWrittenTiltUs = -1;
 
-// Lower peak inrush current on USB 5V while keeping smooth S-curve motion
-float maxSpeedUsPerSec = 140.0f * US_PER_DEG;
-float accelUsPerSec2 = 140.0f * US_PER_DEG * 4.5f;
+// Responsive microsecond S-curve smoothing
+float maxSpeedUsPerSec = 280.0f * US_PER_DEG;
+float accelUsPerSec2 = 280.0f * US_PER_DEG * 12.0f;
 
 unsigned long lastUpdateMicros = 0;
 char inputLine[40];
@@ -70,11 +70,11 @@ float stepServo(float current, float target, float &velocity, float maxVel, floa
     return target;
   }
 
-  float desiredVel = diff * 16.0f;
+  float desiredVel = diff * 24.0f;
   if (desiredVel > maxVel) desiredVel = maxVel;
   if (desiredVel < -maxVel) desiredVel = -maxVel;
-  if (desiredVel > 0.0f && desiredVel < 140.0f) desiredVel = 140.0f;
-  if (desiredVel < 0.0f && desiredVel > -140.0f) desiredVel = -140.0f;
+  if (desiredVel > 0.0f && desiredVel < 180.0f) desiredVel = 180.0f;
+  if (desiredVel < 0.0f && desiredVel > -180.0f) desiredVel = -180.0f;
 
   float maxDv = accel * dt;
   float dv = desiredVel - velocity;
@@ -197,7 +197,7 @@ void handleCommand(char *line) {
       return;
     }
     maxSpeedUsPerSec = spd * US_PER_DEG;
-    accelUsPerSec2 = maxSpeedUsPerSec * 4.5f;
+    accelUsPerSec2 = maxSpeedUsPerSec * 12.0f;
     Serial.print(F("OK SPEED "));
     Serial.println(spd, 0);
     return;
