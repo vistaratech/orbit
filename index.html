@@ -928,10 +928,11 @@
     const reactionButtons = Array.from(document.querySelectorAll("[data-reaction]"));
     const textEncoder = new TextEncoder();
 
-    const MIN_SEND_INTERVAL_MS = 38;
+    const MIN_SEND_INTERVAL_MS = 40;
     const WRITE_TIMEOUT_MS = 700;
-    const ACK_TIMEOUT_MS = 1600;
-    const SPEED_DEG_MAP = { 0: 320, 360: 220, 850: 75 };
+    const PROBE_DELAY_MS = 1400;
+    const ACK_TIMEOUT_MS = 2400;
+    const SPEED_DEG_MAP = { 0: 240, 360: 150, 850: 70 };
     const PRESETS_KEY = "orbit_presets_v1";
     const DEFAULT_PRESETS = [
       { id: "center", name: "Center", pan: 90, tilt: 90, builtin: true },
@@ -954,7 +955,9 @@
     let bootReady = false;
     let bootTimer = null;
     let firmwareV2 = false;
+    let hasPing = false;
     let awaitingAckSince = 0;
+    let probeSent = false;
     let reconnecting = false;
     let reconnectCount = 0;
     let lastReconnectAt = 0;
@@ -1056,7 +1059,9 @@
         lastSentPan = null;
         lastSentTilt = null;
         awaitingAckSince = 0;
+        probeSent = false;
         firmwareV2 = false;
+        hasPing = false;
       }
       updateStageHint();
     }
@@ -2290,9 +2295,11 @@
       const message = line.trim();
       if (!message) return;
       awaitingAckSince = 0;
+      probeSent = false;
       reconnectCount = 0;
       const isReadyBanner = message.includes("ready");
-      if (message.includes("ready v2") || message.startsWith("OK M ") || message.startsWith("OK SPEED ")) {
+      if (message.includes("PING") || message === "OK PONG") hasPing = true;
+      if (message.includes("ready v2") || message === "OK" || message.startsWith("OK M ") || message.startsWith("OK SPEED ")) {
         if (!firmwareV2) {
           firmwareV2 = true;
           transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · Smooth v2.3`;
@@ -2310,7 +2317,7 @@
         }
       }
       const kind = message.startsWith("OK") ? "success" : message.startsWith("ERR") ? "error" : "";
-      const isStreamAck = message.startsWith("OK M ") || message.startsWith("OK PAN ") || message.startsWith("OK TILT ");
+      const isStreamAck = message === "OK" || message.startsWith("OK M ") || message.startsWith("OK PAN ") || message.startsWith("OK TILT ");
       addLog(`← ${message}`, kind, isStreamAck ? "rx" : "");
     }
 
@@ -2407,6 +2414,7 @@
         await transport.reconnect();
         connectedAt = performance.now();
         awaitingAckSince = 0;
+        probeSent = false;
         lastSentPan = null;
         lastSentTilt = null;
         isSending = false;
@@ -2424,10 +2432,21 @@
 
     setInterval(() => {
       if (!isConnected || !transport || !transport.reconnect || reconnecting || closingTransport || !bootReady) return;
-      if (awaitingAckSince > 0 && performance.now() - awaitingAckSince > ACK_TIMEOUT_MS) {
+      if (awaitingAckSince === 0) return;
+      const elapsed = performance.now() - awaitingAckSince;
+      if (!probeSent && elapsed > PROBE_DELAY_MS) {
+        probeSent = true;
+        const probeCmd = hasPing ? "PING" : (firmwareV2 ? `SPEED ${SPEED_DEG_MAP[motionDurationMs] || 150}` : "HELP");
+        writeQueue = writeQueue.then(() => {
+          if (!transport || !isConnected || reconnecting) return;
+          return writeWithTimeout(textEncoder.encode(`${probeCmd}\n`));
+        }).catch(() => {});
+        return;
+      }
+      if (probeSent && elapsed > ACK_TIMEOUT_MS) {
         attemptSoftReconnect();
       }
-    }, 400);
+    }, 350);
 
     async function connectWebUSB() {
       const filters = [

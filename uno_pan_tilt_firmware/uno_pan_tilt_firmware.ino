@@ -32,9 +32,9 @@ float tiltVelocity = 0.0f;
 int lastWrittenPanUs = -1;
 int lastWrittenTiltUs = -1;
 
-// Smooth velocity & acceleration limits to prevent 217g mount wobble/jitter
-float maxSpeedUsPerSec = 220.0f * US_PER_DEG;
-float accelUsPerSec2 = 220.0f * US_PER_DEG * 8.5f;
+// Lower peak inrush current on USB 5V while keeping smooth S-curve motion
+float maxSpeedUsPerSec = 140.0f * US_PER_DEG;
+float accelUsPerSec2 = 140.0f * US_PER_DEG * 4.5f;
 
 unsigned long lastUpdateMicros = 0;
 char inputLine[40];
@@ -45,7 +45,7 @@ float angleToUs(float angle) {
 }
 
 void printHelp() {
-  Serial.println(F("Commands: PAN <0-180>, TILT <60-120>, M <pan> <tilt>, SPEED <20-400>, CENTER, HELP"));
+  Serial.println(F("Commands: PAN <0-180>, TILT <60-120>, M <pan> <tilt>, SPEED <20-400>, PING, CENTER, HELP"));
 }
 
 bool parseAngle(char *value, float minimum, float maximum, float &angle) {
@@ -129,6 +129,11 @@ void handleCommand(char *line) {
     *p = (char)toupper((unsigned char)*p);
   }
 
+  if (strcmp(command, "PING") == 0 && arg1 == NULL) {
+    Serial.println(F("OK PONG"));
+    return;
+  }
+
   if (strcmp(command, "CENTER") == 0 && arg1 == NULL) {
     targetPanUs = angleToUs(CENTER_ANGLE);
     targetTiltUs = angleToUs(CENTER_ANGLE);
@@ -153,12 +158,7 @@ void handleCommand(char *line) {
     }
     targetPanUs = angleToUs(p);
     targetTiltUs = angleToUs(t);
-    if (Serial.availableForWrite() >= 22) {
-      Serial.print(F("OK M "));
-      Serial.print(p, 1);
-      Serial.print(' ');
-      Serial.println(t, 1);
-    }
+    Serial.println(F("OK"));
     return;
   }
 
@@ -174,10 +174,8 @@ void handleCommand(char *line) {
       return;
     }
     targetPanUs = angleToUs(angle);
-    if (Serial.availableForWrite() >= 18) {
-      Serial.print(F("OK PAN "));
-      Serial.println(angle, 1);
-    }
+    Serial.print(F("OK PAN "));
+    Serial.println(angle, 1);
     return;
   }
 
@@ -187,10 +185,8 @@ void handleCommand(char *line) {
       return;
     }
     targetTiltUs = angleToUs(angle);
-    if (Serial.availableForWrite() >= 18) {
-      Serial.print(F("OK TILT "));
-      Serial.println(angle, 1);
-    }
+    Serial.print(F("OK TILT "));
+    Serial.println(angle, 1);
     return;
   }
 
@@ -201,7 +197,7 @@ void handleCommand(char *line) {
       return;
     }
     maxSpeedUsPerSec = spd * US_PER_DEG;
-    accelUsPerSec2 = maxSpeedUsPerSec * 8.5f;
+    accelUsPerSec2 = maxSpeedUsPerSec * 4.5f;
     Serial.print(F("OK SPEED "));
     Serial.println(spd, 0);
     return;
