@@ -1,4 +1,4 @@
-const CACHE_NAME = "orbit-pantilt-v5";
+const CACHE_NAME = "orbit-pantilt-v6";
 const ASSETS = [
   "./",
   "./index.html",

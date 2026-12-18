@@ -250,9 +250,10 @@
       align-items: start;
     }
 
-    .controls-column { display: grid; gap: 12px; }
+    .controls-column { display: grid; gap: 12px; min-width: 0; }
 
     .card, .preview-card, .console-card {
+      min-width: 0;
       border: 1px solid var(--card-line);
       border-radius: 20px;
       background: var(--card);
@@ -277,7 +278,7 @@
     .tab-button:hover { color: var(--card-fg); }
     .tab-button.is-active { background: var(--red); color: var(--ivory); box-shadow: inset 0 -2px rgba(0, 0, 0, .18); }
 
-    .tab-panel { display: none; gap: 12px; }
+    .tab-panel { display: none; gap: 12px; min-width: 0; }
     .tab-panel.is-active { display: grid; }
 
     .control-card { padding: 19px 22px 17px; }
@@ -349,10 +350,12 @@
     .speed-group { margin-top: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .speed-label { color: var(--card-soft); font-family: var(--mono); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-right: 2px; }
     .mini-pill {
-      height: 29px; padding: 0 11px;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 29px; height: auto; padding: 5px 11px;
       border: 1px solid var(--card-line); border-radius: 999px;
       background: var(--well); color: var(--card-fg);
       font-family: var(--mono); font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+      white-space: nowrap; flex-shrink: 0;
       transition: all .15s ease;
     }
     .mini-pill:hover { border-color: var(--red); }
@@ -387,18 +390,25 @@
 
     /* Reactions & Automation */
     .section-card { padding: 18px 20px; }
-    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
     .section-title { font-size: 14px; font-weight: 700; }
     .section-note { color: var(--card-soft); font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
 
     .reaction-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
     .agent-mood-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
     .agent-screen-wrap {
-      position: relative; aspect-ratio: 16 / 9; min-height: 175px;
+      position: relative; aspect-ratio: 16 / 9; min-height: 175px; width: 100%;
       border-radius: 16px; overflow: hidden;
       background: #141414; border: 2px solid rgba(20, 20, 20, .2);
       box-shadow: inset 0 0 36px rgba(0, 0, 0, .55);
       touch-action: none; cursor: pointer;
+      transition: aspect-ratio .2s ease, width .2s ease;
+    }
+    .agent-screen-wrap.is-portrait {
+      aspect-ratio: 9 / 16;
+      width: min(236px, 72%);
+      min-height: 290px;
+      margin: 0 auto;
     }
     .agent-canvas { width: 100%; height: 100%; display: block; }
     .agent-screen-badge {
@@ -410,29 +420,48 @@
       pointer-events: none;
     }
     .agent-screen-tip {
-      position: absolute; bottom: 9px; right: 12px;
+      position: absolute; bottom: 9px; left: 10px; right: 10px; text-align: center;
       color: rgba(254, 245, 225, .45); font-family: var(--mono); font-size: 9.5px; pointer-events: none;
     }
-    .agent-head-actions { display: flex; align-items: center; gap: 6px; }
+    .agent-head-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    html:has(body.has-face-overlay), body.has-face-overlay { overflow: hidden !important; }
     .face-overlay {
-      position: fixed; inset: 0; z-index: 200;
-      display: none; flex-direction: column;
+      position: fixed; inset: 0; width: 100vw; width: 100dvw; height: 100vh; height: 100dvh;
+      z-index: 200; overflow: hidden;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
       background: #141414; color: #FEF5E1;
       padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     }
     .face-overlay.is-open { display: flex; }
     .face-overlay-canvas { flex: 1; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+    .face-overlay.is-portrait-frame .face-overlay-canvas {
+      flex: 0 1 auto;
+      width: auto;
+      height: 100%;
+      aspect-ratio: 9 / 16;
+      max-width: min(100%, 56.25dvh);
+      border-left: 1px solid rgba(254, 245, 225, .10);
+      border-right: 1px solid rgba(254, 245, 225, .10);
+    }
+    .face-overlay.is-rotated-landscape .face-overlay-canvas {
+      flex: none;
+      position: absolute; left: 50%; top: 50%;
+      width: 100dvh; height: 100dvw;
+      transform: translate(-50%, -50%) rotate(90deg);
+    }
     .face-overlay-hud {
       position: absolute; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom, 16px));
       display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-      pointer-events: none;
+      pointer-events: none; z-index: 2;
     }
-    .face-overlay-group { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+    .face-overlay-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
     .face-hud-pill {
-      height: 34px; padding: 0 14px; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 32px; padding: 6px 11px; border-radius: 999px;
       background: rgba(254, 245, 225, .12); color: #FEF5E1;
       border: 1px solid rgba(254, 245, 225, .22);
-      font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase;
+      font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase;
+      white-space: nowrap; flex-shrink: 0;
       backdrop-filter: blur(8px);
     }
     .face-hud-pill.is-active { background: var(--red); border-color: var(--red); }
@@ -527,7 +556,7 @@
     .center-button svg { width: 15px; height: 15px; }
 
     /* 3D Preview & Activity */
-    .side-stack { display: grid; grid-template-rows: minmax(350px, 1fr) auto; gap: 14px; }
+    .side-stack { display: grid; grid-template-rows: minmax(350px, 1fr) auto; gap: 14px; min-width: 0; }
     .preview-card { position: relative; min-height: 365px; overflow: hidden; display: flex; flex-direction: column; }
     .preview-top { position: relative; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 18px 20px 10px; }
     .preview-title { font-size: 14px; font-weight: 700; }
@@ -789,7 +818,9 @@
                 <div class="toggle-desc">Eyes on your mobile screen drive the Pan &amp; Tilt servos live.</div>
               </div>
               <div class="agent-head-actions">
-                <button class="mini-pill is-active" id="agentFullscreenBtn" type="button">Full-Screen Face</button>
+                <button class="mini-pill" id="agentPortraitBtn" type="button" aria-pressed="false">Portrait</button>
+                <button class="mini-pill" id="agentLandscapeBtn" type="button" aria-pressed="false">Landscape</button>
+                <button class="mini-pill is-active" id="agentFullscreenBtn" type="button">Full Screen</button>
               </div>
             </div>
             <div class="agent-screen-wrap" id="agentScreenWrap">
@@ -1041,7 +1072,8 @@
     <div class="face-overlay-hud">
       <span class="face-hud-status" id="overlayMoodBadge">IDLE · BLINK</span>
       <div class="face-overlay-group">
-        <button class="face-hud-pill" id="overlayAutoBtn" type="button">Auto Agent: Off</button>
+        <button class="face-hud-pill" id="overlayOrientBtn" type="button">Portrait</button>
+        <button class="face-hud-pill" id="overlayAutoBtn" type="button">Auto: Off</button>
         <button class="face-hud-pill" id="overlayMoodBtn" type="button">Next Mood</button>
         <button class="face-hud-pill" id="exitFullscreenBtn" type="button">Exit</button>
       </div>
@@ -1087,6 +1119,8 @@
     const agentFaceCanvas = document.getElementById("agentFaceCanvas");
     const agentMoodBadge = document.getElementById("agentMoodBadge");
     const agentActionNote = document.getElementById("agentActionNote");
+    const agentPortraitBtn = document.getElementById("agentPortraitBtn");
+    const agentLandscapeBtn = document.getElementById("agentLandscapeBtn");
     const agentFullscreenBtn = document.getElementById("agentFullscreenBtn");
     const agentAutoToggle = document.getElementById("agentAutoToggle");
     const agentSoundLinkBtn = document.getElementById("agentSoundLinkBtn");
@@ -1094,6 +1128,7 @@
     const faceOverlay = document.getElementById("faceOverlay");
     const faceOverlayCanvas = document.getElementById("faceOverlayCanvas");
     const overlayMoodBadge = document.getElementById("overlayMoodBadge");
+    const overlayOrientBtn = document.getElementById("overlayOrientBtn");
     const overlayAutoBtn = document.getElementById("overlayAutoBtn");
     const overlayMoodBtn = document.getElementById("overlayMoodBtn");
     const exitFullscreenBtn = document.getElementById("exitFullscreenBtn");
@@ -1173,6 +1208,7 @@
     let agentAutoEnabled = false;
     let agentTimer = null;
     let activeAgentMood = "normal";
+    let agentOrientPref = "auto";
     let faceOverlayOpen = false;
     let faceRafId = null;
     let wakeLockSentinel = null;
@@ -1642,7 +1678,7 @@
         agentAutoToggle.setAttribute("aria-pressed", String(next));
       }
       if (overlayAutoBtn) {
-        overlayAutoBtn.textContent = next ? "Auto Agent: On" : "Auto Agent: Off";
+        overlayAutoBtn.textContent = next ? "Auto: On" : "Auto: Off";
         overlayAutoBtn.classList.toggle("is-active", next);
       }
       if (agentActionNote) agentActionNote.textContent = next ? "Auto Agent" : "Synced";
@@ -2938,7 +2974,10 @@
           b.setAttribute("aria-selected", String(active));
         });
         tabPanels.forEach(p => p.classList.toggle("is-active", p.id === `tab-${target}`));
-        if (target === "agent") ensureFaceLoop();
+        if (target === "agent") {
+          applyAgentOrientation();
+          ensureFaceLoop();
+        }
       });
     });
 
@@ -2967,6 +3006,47 @@
       ctx.restore();
     }
 
+    function resolveAgentPortrait() {
+      if (agentOrientPref === "portrait") return true;
+      if (agentOrientPref === "landscape") return false;
+      return window.innerHeight > window.innerWidth;
+    }
+
+    function applyAgentOrientation() {
+      const portrait = resolveAgentPortrait();
+      if (agentScreenWrap) agentScreenWrap.classList.toggle("is-portrait", portrait);
+      if (agentPortraitBtn) {
+        agentPortraitBtn.classList.toggle("is-active", portrait);
+        agentPortraitBtn.setAttribute("aria-pressed", String(portrait));
+      }
+      if (agentLandscapeBtn) {
+        agentLandscapeBtn.classList.toggle("is-active", !portrait);
+        agentLandscapeBtn.setAttribute("aria-pressed", String(!portrait));
+      }
+      if (overlayOrientBtn) {
+        overlayOrientBtn.textContent = portrait ? "Portrait" : "Landscape";
+        overlayOrientBtn.classList.toggle("is-active", portrait);
+      }
+      if (faceOverlay) {
+        const winLandscape = window.innerWidth >= window.innerHeight;
+        faceOverlay.classList.toggle("is-portrait-frame", portrait && winLandscape);
+        faceOverlay.classList.toggle("is-rotated-landscape", !portrait && !winLandscape);
+      }
+      ensureFaceLoop();
+    }
+
+    function setAgentOrientation(mode) {
+      agentOrientPref = mode;
+      applyAgentOrientation();
+      if (faceOverlayOpen) {
+        try {
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock(mode === "portrait" ? "portrait-primary" : "landscape-primary").catch(() => {});
+          }
+        } catch {}
+      }
+    }
+
     function drawAgentEyesOnCanvas(canvas, now) {
       if (!canvas || !canvas.clientWidth || !canvas.clientHeight) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -2990,16 +3070,19 @@
         }
       }
 
-      const unit = Math.min(w * 0.52, h * 0.78);
-      const eyeW = unit * 0.44;
-      const eyeH = unit * 0.44;
-      const gap = unit * 0.72;
-      const gazeX = ((visualPan - 90) / 90) * unit * 0.28;
-      const gazeY = ((90 - visualTilt) / 30) * unit * 0.16;
+      const isPortrait = h > w;
+      const unit = isPortrait ? Math.min(w * 0.80, h * 0.46) : Math.min(w * 0.52, h * 0.78);
+      const eyeW = isPortrait ? unit * 0.32 : unit * 0.44;
+      const eyeH = isPortrait ? unit * 0.38 : unit * 0.44;
+      const gap = isPortrait ? unit * 0.50 : unit * 0.72;
+      const maxGazeX = Math.max(8, (w - (gap + eyeW * 1.16)) * 0.42);
+      const maxGazeY = isPortrait ? Math.min(h * 0.11, unit * 0.16) : unit * 0.16;
+      const gazeX = ((visualPan - 90) / 90) * maxGazeX;
+      const gazeY = ((90 - visualTilt) / 30) * maxGazeY;
       const bounce = eyeExpression === "happy" ? Math.sin(now * 0.012) * unit * 0.045 : 0;
 
       const cx = w / 2 + gazeX;
-      const cy = h / 2 + gazeY + bounce;
+      const cy = (isPortrait ? h * 0.43 : h * 0.50) + gazeY + bounce;
       const eyes = getTargetEyes(now);
       const color = eyeExpression === "angry" ? "#ED4027" : eyeExpression === "love" ? "#FF5C5C" : "#FEB31D";
 
@@ -3071,6 +3154,46 @@
         ctx.restore();
       });
 
+      // Portrait minimalist KuttyBot mouth accent below eyes
+      if (isPortrait) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineCap = "round";
+        ctx.lineWidth = Math.max(3, unit * 0.032);
+        ctx.shadowColor = color;
+        ctx.shadowBlur = unit * 0.08;
+        const my = cy + unit * 0.36;
+        if (eyeExpression === "happy" || eyeExpression === "love") {
+          ctx.beginPath();
+          ctx.arc(cx, my - unit * 0.04, unit * 0.11, Math.PI * 0.15, Math.PI * 0.85);
+          ctx.stroke();
+        } else if (eyeExpression === "curious" || eyeExpression === "alert") {
+          ctx.beginPath();
+          ctx.arc(cx, my, Math.max(4, unit * 0.042), 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (eyeExpression === "angry") {
+          ctx.beginPath();
+          ctx.moveTo(cx - unit * 0.10, my + unit * 0.02);
+          ctx.lineTo(cx, my - unit * 0.03);
+          ctx.lineTo(cx + unit * 0.10, my + unit * 0.02);
+          ctx.stroke();
+        } else if (eyeExpression === "dizzy") {
+          ctx.beginPath();
+          ctx.moveTo(cx - unit * 0.11, my);
+          ctx.quadraticCurveTo(cx - unit * 0.055, my - unit * 0.05, cx, my);
+          ctx.quadraticCurveTo(cx + unit * 0.055, my + unit * 0.05, cx + unit * 0.11, my);
+          ctx.stroke();
+        } else {
+          const mw = eyeExpression === "sleep" ? unit * 0.08 : unit * 0.13;
+          ctx.beginPath();
+          ctx.moveTo(cx - mw, my);
+          ctx.lineTo(cx + mw, my);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // Mood floating accents
       if (eyeExpression === "sleep") {
         const floatY = ((now * 0.03) % (unit * 0.4));
@@ -3108,8 +3231,11 @@
 
       function steerFromPoint(e) {
         const rect = canvasEl.getBoundingClientRect();
-        const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2));
-        const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height - 0.5) * 2));
+        const sx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2));
+        const sy = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height - 0.5) * 2));
+        const rotated = canvasEl === faceOverlayCanvas && faceOverlay.classList.contains("is-rotated-landscape");
+        const nx = rotated ? sy : sx;
+        const ny = rotated ? -sx : sy;
         const nextPan = Math.round(90 + nx * 62);
         const nextTilt = Math.round(90 - ny * 26);
         setAxes(nextPan, nextTilt, true);
@@ -3162,14 +3288,24 @@
     agentAutoToggle.addEventListener("click", () => setAgentAutoEnabled(!agentAutoEnabled));
     agentSoundLinkBtn.addEventListener("click", () => setSoundEnabled(!soundEnabled));
 
+    if (agentPortraitBtn) agentPortraitBtn.addEventListener("click", () => setAgentOrientation("portrait"));
+    if (agentLandscapeBtn) agentLandscapeBtn.addEventListener("click", () => setAgentOrientation("landscape"));
+
     async function openFaceOverlay() {
       faceOverlayOpen = true;
+      document.body.classList.add("has-face-overlay");
       faceOverlay.classList.add("is-open");
       faceOverlay.setAttribute("aria-hidden", "false");
-      ensureFaceLoop();
+      applyAgentOrientation();
       try {
         if (faceOverlay.requestFullscreen) await faceOverlay.requestFullscreen();
       } catch {}
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock(resolveAgentPortrait() ? "portrait-primary" : "landscape-primary");
+        }
+      } catch {}
+      setTimeout(applyAgentOrientation, 120);
       try {
         if ("wakeLock" in navigator) wakeLockSentinel = await navigator.wakeLock.request("screen");
       } catch {}
@@ -3177,8 +3313,12 @@
 
     async function closeFaceOverlay() {
       faceOverlayOpen = false;
-      faceOverlay.classList.remove("is-open");
+      document.body.classList.remove("has-face-overlay");
+      faceOverlay.classList.remove("is-open", "is-portrait-frame", "is-rotated-landscape");
       faceOverlay.setAttribute("aria-hidden", "true");
+      try {
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      } catch {}
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
       } catch {}
@@ -3189,18 +3329,29 @@
 
     agentFullscreenBtn.addEventListener("click", openFaceOverlay);
     exitFullscreenBtn.addEventListener("click", closeFaceOverlay);
+    if (overlayOrientBtn) {
+      overlayOrientBtn.addEventListener("click", () => {
+        setAgentOrientation(resolveAgentPortrait() ? "landscape" : "portrait");
+      });
+    }
     overlayAutoBtn.addEventListener("click", () => setAgentAutoEnabled(!agentAutoEnabled));
     overlayMoodBtn.addEventListener("click", () => {
       const keys = Object.keys(AGENT_MOODS).filter(k => k !== activeAgentMood);
       runAgentMood(keys[Math.floor(Math.random() * keys.length)]);
     });
+    window.addEventListener("resize", () => {
+      const agentTabActive = document.getElementById("tab-agent").classList.contains("is-active");
+      if (agentTabActive || faceOverlayOpen) applyAgentOrientation();
+    });
     document.addEventListener("fullscreenchange", () => {
       if (!document.fullscreenElement && faceOverlayOpen) {
         faceOverlayOpen = false;
-        faceOverlay.classList.remove("is-open");
+        document.body.classList.remove("has-face-overlay");
+        faceOverlay.classList.remove("is-open", "is-portrait-frame", "is-rotated-landscape");
         faceOverlay.setAttribute("aria-hidden", "true");
       }
     });
+    applyAgentOrientation();
 
     speedButtons.forEach(btn => {
       btn.addEventListener("click", () => {
