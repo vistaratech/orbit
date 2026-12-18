@@ -27,14 +27,12 @@ float currentPanUs;
 float currentTiltUs;
 float targetPanUs;
 float targetTiltUs;
-float panVelocity = 0.0f;
-float tiltVelocity = 0.0f;
 int lastWrittenPanUs = -1;
 int lastWrittenTiltUs = -1;
 
-// Responsive microsecond S-curve smoothing
-float maxSpeedUsPerSec = 280.0f * US_PER_DEG;
-float accelUsPerSec2 = 280.0f * US_PER_DEG * 12.0f;
+// Continuous exponential microsecond smoothing (avoids stop-start stick-slip)
+bool instantMode = false;
+float maxSpeedUsPerSec = 300.0f * US_PER_DEG;
 
 unsigned long lastUpdateMicros = 0;
 char inputLine[40];
@@ -45,7 +43,7 @@ float angleToUs(float angle) {
 }
 
 void printHelp() {
-  Serial.println(F("Commands: PAN <0-180>, TILT <60-120>, M <pan> <tilt>, SPEED <20-400>, PING, CENTER, HELP"));
+  Serial.println(F("Commands: PAN <0-180>, TILT <60-120>, M <pan> <tilt>, SPEED <0|20-400>, PING, CENTER, HELP"));
 }
 
 bool parseAngle(char *value, float minimum, float maximum, float &angle) {
@@ -63,29 +61,31 @@ bool parseAngle(char *value, float minimum, float maximum, float &angle) {
   return true;
 }
 
-float stepServo(float current, float target, float &velocity, float maxVel, float accel, float dt) {
+float stepServo(float current, float target, float maxVel, float dt) {
+  if (instantMode) {
+    return target;
+  }
   float diff = target - current;
-  if (fabsf(diff) <= 1.0f) {
-    velocity = 0.0f;
+  if (fabsf(diff) <= 0.8f) {
     return target;
   }
 
-  float desiredVel = diff * 24.0f;
-  if (desiredVel > maxVel) desiredVel = maxVel;
-  if (desiredVel < -maxVel) desiredVel = -maxVel;
-  if (desiredVel > 0.0f && desiredVel < 180.0f) desiredVel = 180.0f;
-  if (desiredVel < 0.0f && desiredVel > -180.0f) desiredVel = -180.0f;
+  float alpha = 0.18f * (dt / 0.005f);
+  if (alpha > 0.6f) alpha = 0.6f;
+  float step = diff * alpha;
 
-  float maxDv = accel * dt;
-  float dv = desiredVel - velocity;
-  if (dv > maxDv) dv = maxDv;
-  if (dv < -maxDv) dv = -maxDv;
-  velocity += dv;
+  float minStep = 240.0f * dt;
+  if (fabsf(step) < minStep && fabsf(diff) >= minStep) {
+    step = (diff > 0.0f) ? minStep : -minStep;
+  }
 
-  float next = current + velocity * dt;
+  float maxStep = maxVel * dt;
+  if (step > maxStep) step = maxStep;
+  if (step < -maxStep) step = -maxStep;
+
+  float next = current + step;
   if ((diff > 0.0f && next > target) || (diff < 0.0f && next < target)) {
-    next = target;
-    velocity = 0.0f;
+    return target;
   }
   return next;
 }
@@ -99,8 +99,8 @@ void updateServos() {
   if (dt > 0.05f) dt = 0.005f;
   lastUpdateMicros = now;
 
-  currentPanUs = stepServo(currentPanUs, targetPanUs, panVelocity, maxSpeedUsPerSec, accelUsPerSec2, dt);
-  currentTiltUs = stepServo(currentTiltUs, targetTiltUs, tiltVelocity, maxSpeedUsPerSec, accelUsPerSec2, dt);
+  currentPanUs = stepServo(currentPanUs, targetPanUs, maxSpeedUsPerSec, dt);
+  currentTiltUs = stepServo(currentTiltUs, targetTiltUs, maxSpeedUsPerSec, dt);
 
   int panOut = (int)(currentPanUs + 0.5f);
   int tiltOut = (int)(currentTiltUs + 0.5f);
@@ -192,12 +192,16 @@ void handleCommand(char *line) {
 
   if (strcmp(command, "SPEED") == 0) {
     float spd;
-    if (!parseAngle(arg1, 20.0f, 400.0f, spd)) {
-      Serial.println(F("ERR SPEED range is 20-400 deg/s."));
+    if (!parseAngle(arg1, 0.0f, 400.0f, spd) || (spd > 0.0f && spd < 20.0f)) {
+      Serial.println(F("ERR SPEED is 0 (instant) or 20-400 deg/s."));
       return;
     }
-    maxSpeedUsPerSec = spd * US_PER_DEG;
-    accelUsPerSec2 = maxSpeedUsPerSec * 12.0f;
+    if (spd <= 0.0f) {
+      instantMode = true;
+    } else {
+      instantMode = false;
+      maxSpeedUsPerSec = spd * US_PER_DEG;
+    }
     Serial.print(F("OK SPEED "));
     Serial.println(spd, 0);
     return;
