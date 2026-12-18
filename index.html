@@ -929,7 +929,8 @@
     const reactionButtons = Array.from(document.querySelectorAll("[data-reaction]"));
     const textEncoder = new TextEncoder();
 
-    const MIN_SEND_INTERVAL_MS = 28;
+    const MIN_SEND_INTERVAL_MS = 30;
+    const WRITE_TIMEOUT_MS = 700;
     const SPEED_DEG_MAP = { 0: 320, 360: 220, 850: 75 };
     const PRESETS_KEY = "orbit_presets_v1";
     const DEFAULT_PRESETS = [
@@ -949,6 +950,7 @@
     let transport = null; // { kind: "serial" | "usb", writeBytes, close }
     let writeQueue = Promise.resolve();
     let isConnected = false;
+    let connectedAt = 0;
     let firmwareV2 = false;
 
     let desiredPan = 90;
@@ -1117,15 +1119,43 @@
       return cmds;
     }
 
+    let closingTransport = false;
+
+    async function handleTransportError(reason) {
+      if (closingTransport) return;
+      closingTransport = true;
+      const active = transport;
+      transport = null;
+      isSending = false;
+      setConnection(false, reason, true);
+      try {
+        await Promise.race([writeQueue, new Promise(r => setTimeout(r, 800))]);
+        if (active) await active.close();
+      } catch {}
+      closingTransport = false;
+    }
+
+    function writeWithTimeout(bytes) {
+      if (!transport) return Promise.resolve();
+      let timerId = null;
+      const timeoutPromise = new Promise((_, reject) => {
+        timerId = setTimeout(() => reject(new Error("Serial write timeout")), WRITE_TIMEOUT_MS);
+      });
+      return Promise.race([
+        transport.writeBytes(bytes).finally(() => clearTimeout(timerId)),
+        timeoutPromise
+      ]);
+    }
+
     async function sendCommand(command) {
       if (!transport || !isConnected) return;
       writeQueue = writeQueue.then(async () => {
         if (!transport || !isConnected) return;
-        await transport.writeBytes(textEncoder.encode(`${command}\n`));
+        await writeWithTimeout(textEncoder.encode(`${command}\n`));
         addLog(`→ ${command}`);
       }).catch(error => {
         addLog(`Send failed: ${error.message}`, "error");
-        setConnection(false, "Connection error", true);
+        handleTransportError("Connection error");
       });
       await writeQueue;
     }
@@ -1162,11 +1192,11 @@
 
       writeQueue = writeQueue.then(async () => {
         if (!transport || !isConnected) return;
-        await transport.writeBytes(textEncoder.encode(payload));
+        await writeWithTimeout(textEncoder.encode(payload));
         commands.forEach(cmd => addLog(`→ ${cmd}`, "", "tx"));
       }).catch(error => {
         addLog(`Send failed: ${error.message}`, "error");
-        setConnection(false, "Connection error", true);
+        handleTransportError("Connection error");
       }).finally(() => {
         isSending = false;
         const curPanKey = firmwareV2 ? desiredPan : Math.round(desiredPan);
@@ -2229,6 +2259,13 @@
     function handleSerialLine(line) {
       const message = line.trim();
       if (!message) return;
+      if (message.includes("ready") && isConnected && performance.now() - connectedAt > 2500) {
+        addLog("Uno rebooted (5V power dip — external 5V supply helps under load).", "error");
+        lastSentPan = null;
+        lastSentTilt = null;
+        syncFirmwareSpeed();
+        flushServoSend();
+      }
       if (!firmwareV2 && (message.includes("ready v2") || message.startsWith("OK M ") || message.startsWith("OK SPEED "))) {
         firmwareV2 = true;
         transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · Smooth v2`;
@@ -2239,45 +2276,52 @@
       addLog(`← ${message}`, kind, isStreamAck ? "rx" : "");
     }
 
-    async function readWebSerial(activePort) {
-      let buffer = "";
-      let activeReader = null;
-      try {
-        while (activePort.readable && isConnected) {
-          activeReader = activePort.readable.getReader();
-          try {
-            while (true) {
-              const { value, done } = await activeReader.read();
-              if (done) break;
-              buffer += new TextDecoder().decode(value, { stream: true });
-              const lines = buffer.split(/\r?\n/);
-              buffer = lines.pop();
-              lines.forEach(handleSerialLine);
-            }
-          } finally {
-            activeReader.releaseLock();
-            activeReader = null;
-          }
-        }
-      } catch (error) {
-        if (isConnected) {
-          addLog(`Serial read failed: ${error.message}`, "error");
-          setConnection(false, "Connection lost", true);
-        }
-      }
-    }
-
     async function connectWebSerial() {
       const port = await navigator.serial.requestPort();
-      await port.open({ baudRate: 9600 });
+      await port.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none", bufferSize: 1024 });
+      try {
+        await port.setSignals({ dataTerminalReady: true, requestToSend: false });
+      } catch {}
+
       const writer = port.writable.getWriter();
-      const readPromise = readWebSerial(port);
+      let serialOpen = true;
+      let activeReader = null;
+      let buffer = "";
+
+      const readPromise = (async () => {
+        const decoder = new TextDecoder();
+        try {
+          while (port.readable && serialOpen) {
+            activeReader = port.readable.getReader();
+            try {
+              while (serialOpen) {
+                const { value, done } = await activeReader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split(/\r?\n/);
+                buffer = lines.pop();
+                lines.forEach(handleSerialLine);
+              }
+            } finally {
+              try { activeReader.releaseLock(); } catch {}
+              activeReader = null;
+            }
+          }
+        } catch (error) {
+          if (serialOpen && isConnected) {
+            addLog(`Serial read failed: ${error.message}`, "error");
+            handleTransportError("Connection lost");
+          }
+        }
+      })();
+
       transportLabel.textContent = "Web Serial · 9600 baud";
       return {
         kind: "serial",
         writeBytes: bytes => writer.write(bytes),
         close: async () => {
-          try { await port.readable?.cancel(); } catch {}
+          serialOpen = false;
+          try { if (activeReader) await activeReader.cancel(); } catch {}
           try { await readPromise; } catch {}
           try { writer.releaseLock(); } catch {}
           await port.close();
@@ -2352,7 +2396,7 @@
               lines.forEach(handleSerialLine);
             }
           } catch {
-            if (usbOpen && isConnected) setConnection(false, "USB disconnected", true);
+            if (usbOpen && isConnected) handleTransportError("USB disconnected");
             break;
           }
         }
@@ -2371,16 +2415,19 @@
 
     async function disconnect() {
       const active = transport;
+      transport = null;
       connectButton.disabled = true;
       setConnection(false, "Disconnecting…");
       try {
-        await writeQueue;
+        await Promise.race([writeQueue, new Promise(r => setTimeout(r, 800))]);
         if (active) await active.close();
         addLog("Disconnected from Uno.");
       } catch (error) {
         addLog(`Disconnect failed: ${error.message}`, "error");
       } finally {
         transport = null;
+        isSending = false;
+        writeQueue = Promise.resolve();
         setConnection(false, "Not connected");
         connectButton.disabled = false;
       }
@@ -2399,6 +2446,7 @@
         lastSentPan = null;
         lastSentTilt = null;
         firmwareV2 = false;
+        connectedAt = performance.now();
         desiredPan = Number(panSlider.value);
         desiredTilt = Number(tiltSlider.value);
         setConnection(true, "Uno connected");
