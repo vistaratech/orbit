@@ -471,7 +471,7 @@
       font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em;
     }
     .reaction-btn {
-      display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
       padding: 12px; border: 1px solid var(--card-line); border-radius: 14px;
       background: var(--well); text-align: left;
       transition: border-color .15s ease, transform .15s ease, background-color .15s ease;
@@ -479,7 +479,18 @@
     .reaction-btn:hover { border-color: var(--red); transform: translateY(-1px); }
     .reaction-btn.is-running { border-color: var(--red); background: var(--red); color: var(--ivory); }
     .reaction-btn.is-running .reaction-desc { color: rgba(254, 245, 225, .82); }
-    .reaction-emoji { font-size: 17px; line-height: 1.2; }
+    .reaction-icon {
+      width: 30px; height: 30px; display: grid; place-items: center; margin-bottom: 2px;
+      border-radius: 9px; background: var(--card); color: var(--red);
+      border: 1px solid var(--card-line);
+      transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+    }
+    .reaction-icon svg { width: 16px; height: 16px; }
+    .reaction-btn.is-running .reaction-icon {
+      background: rgba(254, 245, 225, .18);
+      border-color: rgba(254, 245, 225, .32);
+      color: var(--ivory);
+    }
     .reaction-name { font-size: 12.5px; font-weight: 700; }
     .reaction-desc { font-size: 10.5px; color: var(--card-soft); }
 
@@ -497,6 +508,7 @@
       border: 1px solid var(--card-line); border-radius: 999px;
       background: var(--card); color: var(--card-fg);
       font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase;
+      white-space: nowrap; flex-shrink: 0;
       transition: all .16s ease;
     }
     .switch-btn.is-on { border-color: var(--green); background: var(--green); color: var(--ivory); }
@@ -837,42 +849,42 @@
             </div>
             <div class="agent-mood-grid">
               <button class="reaction-btn" type="button" data-agent-mood="normal">
-                <span class="reaction-emoji">👁️</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.8"/></svg></span>
                 <span class="reaction-name">Idle</span>
                 <span class="reaction-desc">Center &amp; blink</span>
               </button>
               <button class="reaction-btn" type="button" data-agent-mood="happy">
-                <span class="reaction-emoji">😄</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0"/><path d="M9 10h.01M15 10h.01"/></svg></span>
                 <span class="reaction-name">Happy</span>
                 <span class="reaction-desc">Bounce &amp; cheer</span>
               </button>
               <button class="reaction-btn" type="button" data-agent-mood="love">
-                <span class="reaction-emoji">😍</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-8.6A5.2 5.2 0 0 1 12 6.8a5.2 5.2 0 0 1 9.2 4.6C19 15.6 12 20 12 20z"/></svg></span>
                 <span class="reaction-name">Love</span>
                 <span class="reaction-desc">Heart eyes &amp; nod</span>
               </button>
               <button class="reaction-btn" type="button" data-agent-mood="curious">
-                <span class="reaction-emoji">🧐</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></svg></span>
                 <span class="reaction-name">Curious</span>
                 <span class="reaction-desc">Peek left &amp; tilt</span>
               </button>
               <button class="reaction-btn" type="button" data-agent-mood="alert">
-                <span class="reaction-emoji">⚡</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L10 22l9.5-11.5H13.5L13 2z"/></svg></span>
                 <span class="reaction-name">Alert</span>
                 <span class="reaction-desc">Perk up &amp; scan</span>
               </button>
               <button class="reaction-btn" type="button" data-agent-mood="angry">
-                <span class="reaction-emoji">😠</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="m7.5 10 3.2 1.6M16.5 10l-3.2 1.6M9 15.5h6"/></svg></span>
                 <span class="reaction-name">Fierce</span>
                 <span class="reaction-desc">Sharp head shake</span>
               </button>
               <button class="reaction-btn" type="button" data-agent-mood="dizzy">
-                <span class="reaction-emoji">😵</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M17 12a5 5 0 1 1-2.2-4.1"/><path d="M13.5 12a1.5 1.5 0 1 1-1.5-1.5"/></svg></span>
                 <span class="reaction-name">Dizzy</span>
                 <span class="reaction-desc">Wobble &amp; weave</span>
               </button>
               <button class="reaction-btn" type="button" data-agent-mood="sleep">
-                <span class="reaction-emoji">😴</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg></span>
                 <span class="reaction-name">Sleepy</span>
                 <span class="reaction-desc">Droop &amp; nap</span>
               </button>
@@ -912,32 +924,32 @@
             </div>
             <div class="reaction-grid">
               <button class="reaction-btn" type="button" data-reaction="nod">
-                <span class="reaction-emoji">🙂</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.8-4.8"/></svg></span>
                 <span class="reaction-name">Nod Yes</span>
                 <span class="reaction-desc">Double agreement</span>
               </button>
               <button class="reaction-btn" type="button" data-reaction="shake">
-                <span class="reaction-emoji">🙅</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9.5 9.5 5 5M14.5 9.5l-5 5"/></svg></span>
                 <span class="reaction-name">Shake No</span>
                 <span class="reaction-desc">Quick head shake</span>
               </button>
               <button class="reaction-btn" type="button" data-reaction="curious">
-                <span class="reaction-emoji">🤔</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg></span>
                 <span class="reaction-name">Curious</span>
                 <span class="reaction-desc">Peek &amp; head tilt</span>
               </button>
               <button class="reaction-btn" type="button" data-reaction="scan">
-                <span class="reaction-emoji">👀</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 17.5 6.5"/></svg></span>
                 <span class="reaction-name">Look Around</span>
                 <span class="reaction-desc">Scan the room</span>
               </button>
               <button class="reaction-btn" type="button" data-reaction="happy">
-                <span class="reaction-emoji">✨</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.1 5.9L20 11l-5.9 2.1L12 19l-2.1-5.9L4 11l5.9-2.1L12 3z"/></svg></span>
                 <span class="reaction-name">Happy</span>
                 <span class="reaction-desc">Excited wiggle</span>
               </button>
               <button class="reaction-btn" type="button" data-reaction="sleep">
-                <span class="reaction-emoji">😴</span>
+                <span class="reaction-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14.2A7.5 7.5 0 0 1 9.8 5a7.5 7.5 0 1 0 9.2 9.2z"/><path d="M16 4h3l-3 3h3"/></svg></span>
                 <span class="reaction-name">Sleep</span>
                 <span class="reaction-desc">Head down &amp; nap</span>
               </button>
