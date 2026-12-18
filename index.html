@@ -262,15 +262,16 @@
     }
 
     .tab-bar {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 5px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 5px;
       border: 1px solid var(--card-line); border-radius: 999px;
       background: var(--card);
     }
     .tab-button {
-      min-height: 36px; padding: 6px 10px;
+      min-height: 36px; padding: 6px 6px;
       border-radius: 999px;
       color: var(--card-soft);
-      font-family: var(--mono); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em;
+      font-family: var(--mono); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em;
+      white-space: nowrap;
       transition: background-color .16s ease, color .16s ease;
     }
     .tab-button:hover { color: var(--card-fg); }
@@ -391,6 +392,55 @@
     .section-note { color: var(--card-soft); font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
 
     .reaction-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+    .agent-mood-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .agent-screen-wrap {
+      position: relative; aspect-ratio: 16 / 9; min-height: 175px;
+      border-radius: 16px; overflow: hidden;
+      background: #141414; border: 2px solid rgba(20, 20, 20, .2);
+      box-shadow: inset 0 0 36px rgba(0, 0, 0, .55);
+      touch-action: none; cursor: pointer;
+    }
+    .agent-canvas { width: 100%; height: 100%; display: block; }
+    .agent-screen-badge {
+      position: absolute; top: 10px; left: 10px;
+      padding: 4px 9px; border-radius: 999px;
+      background: rgba(254, 245, 225, .10); color: #FEF5E1;
+      border: 1px solid rgba(254, 245, 225, .16);
+      font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+      pointer-events: none;
+    }
+    .agent-screen-tip {
+      position: absolute; bottom: 9px; right: 12px;
+      color: rgba(254, 245, 225, .45); font-family: var(--mono); font-size: 9.5px; pointer-events: none;
+    }
+    .agent-head-actions { display: flex; align-items: center; gap: 6px; }
+    .face-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      display: none; flex-direction: column;
+      background: #141414; color: #FEF5E1;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+    .face-overlay.is-open { display: flex; }
+    .face-overlay-canvas { flex: 1; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+    .face-overlay-hud {
+      position: absolute; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .face-overlay-group { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+    .face-hud-pill {
+      height: 34px; padding: 0 14px; border-radius: 999px;
+      background: rgba(254, 245, 225, .12); color: #FEF5E1;
+      border: 1px solid rgba(254, 245, 225, .22);
+      font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase;
+      backdrop-filter: blur(8px);
+    }
+    .face-hud-pill.is-active { background: var(--red); border-color: var(--red); }
+    .face-hud-status {
+      padding: 6px 12px; border-radius: 999px;
+      background: rgba(254, 245, 225, .08); color: rgba(254, 245, 225, .78);
+      font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em;
+    }
     .reaction-btn {
       display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
       padding: 12px; border: 1px solid var(--card-line); border-radius: 14px;
@@ -585,6 +635,8 @@
       .joy-card { padding: 14px 15px; justify-content: center; text-align: center; }
       .speed-group { justify-content: center; }
       .reaction-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .agent-mood-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tab-button { font-size: 9.5px; padding: 6px 4px; }
       .action-caption { display: none; }
       .action-row { justify-content: flex-end; }
       .footer { align-items: flex-start; flex-direction: column; }
@@ -654,8 +706,9 @@
       <div class="controls-column">
         <div class="tab-bar" role="tablist" aria-label="Control sections">
           <button class="tab-button is-active" type="button" role="tab" aria-selected="true" data-tab="manual">Controls</button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="agent">Agent</button>
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="reactions">Reactions</button>
-          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="smart">Presets &amp; AI</button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab="smart">Presets</button>
         </div>
 
         <!-- TAB 1: Manual Controls -->
@@ -671,7 +724,7 @@
               <div class="angle-readout"><output class="angle-value" id="panValue" for="panSlider">90</output><span class="angle-unit">°</span></div>
             </div>
             <div class="range-wrap">
-              <input id="panSlider" aria-label="Pan angle" type="range" min="0" max="180" step="0.5" value="90" disabled>
+              <input id="panSlider" aria-label="Pan angle" type="range" min="0" max="180" value="90" disabled>
               <div class="range-labels"><span>0° · LEFT</span><span>90° · CENTER</span><span>180° · RIGHT</span></div>
             </div>
             <div class="step-row">
@@ -694,7 +747,7 @@
               <div class="angle-readout"><output class="angle-value" id="tiltValue" for="tiltSlider">90</output><span class="angle-unit">°</span></div>
             </div>
             <div class="range-wrap">
-              <input id="tiltSlider" aria-label="Tilt angle" type="range" min="60" max="120" step="0.5" value="90" disabled>
+              <input id="tiltSlider" aria-label="Tilt angle" type="range" min="60" max="120" value="90" disabled>
               <div class="range-labels"><span>60° · DOWN</span><span>90° · CENTER</span><span>120° · UP</span></div>
             </div>
             <div class="step-row">
@@ -713,7 +766,7 @@
               <div class="speed-group" role="group" aria-label="Preset motion speed">
                 <span class="speed-label">Speed</span>
                 <button class="mini-pill" type="button" data-speed="0">Instant</button>
-                <button class="mini-pill is-active" type="button" data-speed="420">Smooth</button>
+                <button class="mini-pill is-active" type="button" data-speed="360">Smooth</button>
                 <button class="mini-pill" type="button" data-speed="850">Cinematic</button>
               </div>
             </div>
@@ -727,7 +780,99 @@
           </article>
         </div>
 
-        <!-- TAB 2: Automatic Reactions -->
+        <!-- TAB 2: Agent Mode (Mobile Eyes + Synced Servo Reactions) -->
+        <div class="tab-panel" id="tab-agent" role="tabpanel">
+          <article class="card section-card">
+            <div class="section-head">
+              <div>
+                <div class="section-title">Agent Face · Eye Sync</div>
+                <div class="toggle-desc">Eyes on your mobile screen drive the Pan &amp; Tilt servos live.</div>
+              </div>
+              <div class="agent-head-actions">
+                <button class="mini-pill is-active" id="agentFullscreenBtn" type="button">Full-Screen Face</button>
+              </div>
+            </div>
+            <div class="agent-screen-wrap" id="agentScreenWrap">
+              <canvas class="agent-canvas" id="agentFaceCanvas" aria-label="Interactive robot eyes screen"></canvas>
+              <span class="agent-screen-badge" id="agentMoodBadge">IDLE · BLINK</span>
+              <span class="agent-screen-tip">Drag eyes to look · Double-tap to pet</span>
+            </div>
+          </article>
+
+          <article class="card section-card">
+            <div class="section-head">
+              <div class="section-title">Eye Moods &amp; Servo Choreography</div>
+              <span class="section-note" id="agentActionNote">Synced</span>
+            </div>
+            <div class="agent-mood-grid">
+              <button class="reaction-btn" type="button" data-agent-mood="normal">
+                <span class="reaction-emoji">👁️</span>
+                <span class="reaction-name">Idle</span>
+                <span class="reaction-desc">Center &amp; blink</span>
+              </button>
+              <button class="reaction-btn" type="button" data-agent-mood="happy">
+                <span class="reaction-emoji">😄</span>
+                <span class="reaction-name">Happy</span>
+                <span class="reaction-desc">Bounce &amp; cheer</span>
+              </button>
+              <button class="reaction-btn" type="button" data-agent-mood="love">
+                <span class="reaction-emoji">😍</span>
+                <span class="reaction-name">Love</span>
+                <span class="reaction-desc">Heart eyes &amp; nod</span>
+              </button>
+              <button class="reaction-btn" type="button" data-agent-mood="curious">
+                <span class="reaction-emoji">🧐</span>
+                <span class="reaction-name">Curious</span>
+                <span class="reaction-desc">Peek left &amp; tilt</span>
+              </button>
+              <button class="reaction-btn" type="button" data-agent-mood="alert">
+                <span class="reaction-emoji">⚡</span>
+                <span class="reaction-name">Alert</span>
+                <span class="reaction-desc">Perk up &amp; scan</span>
+              </button>
+              <button class="reaction-btn" type="button" data-agent-mood="angry">
+                <span class="reaction-emoji">😠</span>
+                <span class="reaction-name">Fierce</span>
+                <span class="reaction-desc">Sharp head shake</span>
+              </button>
+              <button class="reaction-btn" type="button" data-agent-mood="dizzy">
+                <span class="reaction-emoji">😵</span>
+                <span class="reaction-name">Dizzy</span>
+                <span class="reaction-desc">Wobble &amp; weave</span>
+              </button>
+              <button class="reaction-btn" type="button" data-agent-mood="sleep">
+                <span class="reaction-emoji">😴</span>
+                <span class="reaction-name">Sleepy</span>
+                <span class="reaction-desc">Droop &amp; nap</span>
+              </button>
+            </div>
+          </article>
+
+          <article class="card section-card">
+            <div class="section-head">
+              <div class="section-title">Autonomous Agent Brain</div>
+              <span class="section-note">Mobile Companion</span>
+            </div>
+            <div class="toggle-list">
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-name">Auto Agent Mode</div>
+                  <div class="toggle-desc">Automatically cycles eye moods, gazes &amp; matching servo moves.</div>
+                </div>
+                <button class="switch-btn" id="agentAutoToggle" type="button" aria-pressed="false">Off</button>
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <div class="toggle-name">Voice / Clap Trigger</div>
+                  <div class="toggle-desc">Wake &amp; react with excited eyes when you speak or clap.</div>
+                </div>
+                <button class="switch-btn" id="agentSoundLinkBtn" type="button">Sync Mic</button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- TAB 3: Automatic Reactions -->
         <div class="tab-panel" id="tab-reactions" role="tabpanel">
           <article class="card section-card">
             <div class="section-head">
@@ -877,9 +1022,9 @@
         </section>
 
         <section class="console-card" aria-label="Serial activity">
-          <div class="console-head"><span class="console-title">Activity</span><span class="serial-speed" id="transportLabel">Serial · 115200 · Sync v2.4</span></div>
+          <div class="console-head"><span class="console-title">Activity</span><span class="serial-speed" id="transportLabel">Serial · 9600 · v2.3</span></div>
           <div class="console-log" id="consoleLog" role="log" aria-live="polite" aria-relevant="additions">
-            <div class="log-line"><span class="log-time">--:--:--</span><span>Ready to connect to your Uno (v2.4 · 115200).</span></div>
+            <div class="log-line"><span class="log-time">--:--:--</span><span>Ready to connect to your Uno (v2.3).</span></div>
           </div>
         </section>
       </div>
@@ -890,6 +1035,18 @@
       <div class="compat-note" id="compatNote">Desktop Chrome/Edge (Web Serial) or Android Chrome OTG (WebUSB) over localhost/HTTPS.</div>
     </footer>
   </main>
+
+  <div class="face-overlay" id="faceOverlay" aria-hidden="true">
+    <canvas class="face-overlay-canvas" id="faceOverlayCanvas" aria-label="Full-screen robot eyes"></canvas>
+    <div class="face-overlay-hud">
+      <span class="face-hud-status" id="overlayMoodBadge">IDLE · BLINK</span>
+      <div class="face-overlay-group">
+        <button class="face-hud-pill" id="overlayAutoBtn" type="button">Auto Agent: Off</button>
+        <button class="face-hud-pill" id="overlayMoodBtn" type="button">Next Mood</button>
+        <button class="face-hud-pill" id="exitFullscreenBtn" type="button">Exit</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     const connectButton = document.getElementById("connectButton");
@@ -926,12 +1083,27 @@
     const tabPanels = Array.from(document.querySelectorAll(".tab-panel"));
     const speedButtons = Array.from(document.querySelectorAll("[data-speed]"));
     const reactionButtons = Array.from(document.querySelectorAll("[data-reaction]"));
+    const agentScreenWrap = document.getElementById("agentScreenWrap");
+    const agentFaceCanvas = document.getElementById("agentFaceCanvas");
+    const agentMoodBadge = document.getElementById("agentMoodBadge");
+    const agentActionNote = document.getElementById("agentActionNote");
+    const agentFullscreenBtn = document.getElementById("agentFullscreenBtn");
+    const agentAutoToggle = document.getElementById("agentAutoToggle");
+    const agentSoundLinkBtn = document.getElementById("agentSoundLinkBtn");
+    const agentMoodButtons = Array.from(document.querySelectorAll("[data-agent-mood]"));
+    const faceOverlay = document.getElementById("faceOverlay");
+    const faceOverlayCanvas = document.getElementById("faceOverlayCanvas");
+    const overlayMoodBadge = document.getElementById("overlayMoodBadge");
+    const overlayAutoBtn = document.getElementById("overlayAutoBtn");
+    const overlayMoodBtn = document.getElementById("overlayMoodBtn");
+    const exitFullscreenBtn = document.getElementById("exitFullscreenBtn");
     const textEncoder = new TextEncoder();
 
-    const MIN_SEND_INTERVAL_MS = 14;
+    const MIN_SEND_INTERVAL_MS = 40;
     const WRITE_TIMEOUT_MS = 700;
     const PROBE_DELAY_MS = 1400;
     const ACK_TIMEOUT_MS = 2400;
+    const SPEED_DEG_MAP = { 0: 240, 360: 150, 850: 70 };
     const PRESETS_KEY = "orbit_presets_v1";
     const DEFAULT_PRESETS = [
       { id: "center", name: "Center", pan: 90, tilt: 90, builtin: true },
@@ -970,7 +1142,7 @@
     let sendTimer = null;
 
     let dragMode = "steer";
-    let motionDurationMs = 420;
+    let motionDurationMs = 360;
     let visualPan = 90;
     let visualTilt = 90;
     let targetPan = 90;
@@ -998,17 +1170,20 @@
     let patrolEnabled = false;
     let patrolRaf = null;
     let patrolStartAt = 0;
+    let agentAutoEnabled = false;
+    let agentTimer = null;
+    let activeAgentMood = "normal";
+    let faceOverlayOpen = false;
+    let faceRafId = null;
+    let wakeLockSentinel = null;
+    let agentLastTapAt = 0;
 
     let deferredPrompt = null;
 
     let lastLogStreamKind = "";
-    let lastStreamLogAt = 0;
 
     function addLog(message, kind = "", streamTag = "") {
       if (streamTag && streamTag === lastLogStreamKind && consoleLog.lastElementChild) {
-        const now = performance.now();
-        if (now - lastStreamLogAt < 75) return;
-        lastStreamLogAt = now;
         const last = consoleLog.lastElementChild;
         last.className = `log-line ${kind}`.trim();
         last.firstElementChild.textContent = new Date().toLocaleTimeString([], { hour12: false });
@@ -1016,7 +1191,6 @@
         return;
       }
       lastLogStreamKind = streamTag;
-      if (streamTag) lastStreamLogAt = performance.now();
       const line = document.createElement("div");
       line.className = `log-line ${kind}`.trim();
       const time = document.createElement("span");
@@ -1112,8 +1286,8 @@
     function setAxes(pan, tilt, sendNow = true) {
       const clampedPan = Math.max(0, Math.min(180, pan));
       const clampedTilt = Math.max(60, Math.min(120, tilt));
-      panSlider.value = String(Math.round(clampedPan * 2) / 2);
-      tiltSlider.value = String(Math.round(clampedTilt * 2) / 2);
+      panSlider.value = String(Math.round(clampedPan));
+      tiltSlider.value = String(Math.round(clampedTilt));
       updatePreview(true, clampedPan, clampedTilt);
       if (sendNow) flushServoSend();
     }
@@ -1182,8 +1356,8 @@
 
     function flushServoSend() {
       if (!transport || !isConnected || isSending || reconnecting || !bootReady) return;
-      const panKey = firmwareV2 ? Math.round(desiredPan * 10) / 10 : Math.round(desiredPan);
-      const tiltKey = firmwareV2 ? Math.round(desiredTilt * 10) / 10 : Math.round(desiredTilt);
+      const panKey = firmwareV2 ? desiredPan : Math.round(desiredPan);
+      const tiltKey = firmwareV2 ? desiredTilt : Math.round(desiredTilt);
       const panDirty = panKey !== lastSentPan;
       const tiltDirty = tiltKey !== lastSentTilt;
       if (!panDirty && !tiltDirty) return;
@@ -1214,14 +1388,14 @@
         if (!transport || !isConnected || reconnecting) return;
         await writeWithTimeout(textEncoder.encode(payload));
         if (awaitingAckSince === 0) awaitingAckSince = performance.now();
-        commands.forEach(cmd => addLog(`→ ${cmd}`, "", "stream"));
+        commands.forEach(cmd => addLog(`→ ${cmd}`, "", "tx"));
       }).catch(error => {
         addLog(`Send failed: ${error.message}`, "error");
         handleTransportError("Connection error");
       }).finally(() => {
         isSending = false;
-        const curPanKey = firmwareV2 ? Math.round(desiredPan * 10) / 10 : Math.round(desiredPan);
-        const curTiltKey = firmwareV2 ? Math.round(desiredTilt * 10) / 10 : Math.round(desiredTilt);
+        const curPanKey = firmwareV2 ? desiredPan : Math.round(desiredPan);
+        const curTiltKey = firmwareV2 ? desiredTilt : Math.round(desiredTilt);
         if (isConnected && !reconnecting && (curPanKey !== lastSentPan || curTiltKey !== lastSentTilt)) {
           flushServoSend();
         }
@@ -1237,14 +1411,19 @@
       }
       runningReaction = null;
       reactionButtons.forEach(b => b.classList.remove("is-running"));
+      agentMoodButtons.forEach(b => b.classList.remove("is-running"));
       if (patrolEnabled) setPatrolEnabled(false);
-      if (resetExpr) eyeExpression = "normal";
+      if (resetExpr) {
+        eyeExpression = "normal";
+        activeAgentMood = "normal";
+        updateAgentMoodLabels("IDLE · BLINK");
+      }
       updateStopButton();
       reactionStatus.textContent = "Ready";
     }
 
     function updateStopButton() {
-      const active = Boolean(runningReaction || patrolEnabled || aliveEnabled);
+      const active = Boolean(runningReaction || patrolEnabled || aliveEnabled || agentAutoEnabled);
       stopButton.classList.toggle("is-visible", active);
     }
 
@@ -1334,22 +1513,167 @@
       updateStopButton();
       requestDraw();
 
+      if (firmwareV2 && isConnected) sendCommand("SPEED 280");
       for (const [p, t, dur] of def.steps) {
         if (token !== activeReactionToken) {
+          syncFirmwareSpeed();
           return;
         }
         await moveSmoothTo(p, t, dur);
       }
 
       if (token !== activeReactionToken) {
+        syncFirmwareSpeed();
         return;
       }
       runningReaction = null;
       reactionButtons.forEach(b => b.classList.remove("is-running"));
       if (name !== "sleep") eyeExpression = "normal";
       reactionStatus.textContent = name === "sleep" ? "Sleeping" : "Ready";
+      syncFirmwareSpeed();
       updateStopButton();
       requestDraw();
+    }
+
+    // --- Agent Mode: Mobile Pixel Eyes + Synced Servo Choreography ---
+    const AGENT_MOODS = {
+      normal: {
+        badge: "IDLE · BLINK",
+        expression: "normal",
+        speed: 180,
+        steps: [[90, 90, 320]]
+      },
+      happy: {
+        badge: "HAPPY · CHEER",
+        expression: "happy",
+        speed: 240,
+        steps: [[74, 108, 190], [106, 112, 200], [76, 105, 200], [104, 112, 200], [90, 94, 260]]
+      },
+      love: {
+        badge: "LOVE · HEART EYES",
+        expression: "love",
+        speed: 200,
+        steps: [[90, 106, 240], [82, 98, 220], [98, 98, 220], [90, 106, 240], [90, 92, 280]]
+      },
+      curious: {
+        badge: "CURIOUS · PEEK",
+        expression: "curious",
+        speed: 180,
+        steps: [[62, 104, 340], [62, 104, 360], [118, 84, 420], [90, 90, 360]]
+      },
+      alert: {
+        badge: "ALERT · SCAN",
+        expression: "alert",
+        speed: 240,
+        steps: [[90, 114, 180], [50, 108, 320], [130, 108, 420], [90, 92, 320]]
+      },
+      angry: {
+        badge: "FIERCE · SHAKE",
+        expression: "angry",
+        speed: 260,
+        steps: [[64, 86, 180], [116, 86, 200], [66, 86, 200], [114, 86, 200], [90, 90, 240]]
+      },
+      dizzy: {
+        badge: "DIZZY · WOBBLE",
+        expression: "dizzy",
+        speed: 210,
+        steps: [[66, 106, 240], [114, 106, 260], [114, 76, 260], [66, 76, 260], [90, 90, 300]]
+      },
+      sleep: {
+        badge: "SLEEPY · NAP",
+        expression: "sleep",
+        speed: 90,
+        steps: [[90, 74, 480], [92, 64, 650]]
+      }
+    };
+
+    function updateAgentMoodLabels(text) {
+      if (agentMoodBadge) agentMoodBadge.textContent = text;
+      if (overlayMoodBadge) overlayMoodBadge.textContent = text;
+    }
+
+    async function runAgentMood(moodName, fromAuto = false) {
+      const def = AGENT_MOODS[moodName];
+      if (!def) return;
+      if (!fromAuto) markUserInteraction();
+      stopAllAutomation(false);
+      const token = ++activeReactionToken;
+      runningReaction = `agent:${moodName}`;
+      activeAgentMood = moodName;
+      eyeExpression = def.expression;
+      updateAgentMoodLabels(def.badge);
+      if (agentActionNote) agentActionNote.textContent = def.badge;
+      agentMoodButtons.forEach(b => b.classList.toggle("is-running", b.dataset.agentMood === moodName));
+      updateStopButton();
+      requestDraw();
+      ensureFaceLoop();
+
+      if (firmwareV2 && isConnected) sendCommand(`SPEED ${def.speed}`);
+      for (const [p, t, dur] of def.steps) {
+        if (token !== activeReactionToken) {
+          syncFirmwareSpeed();
+          return;
+        }
+        await moveSmoothTo(p, t, dur);
+      }
+
+      if (token !== activeReactionToken) {
+        syncFirmwareSpeed();
+        return;
+      }
+      runningReaction = null;
+      agentMoodButtons.forEach(b => b.classList.remove("is-running"));
+      if (moodName !== "sleep") {
+        eyeExpression = fromAuto && Math.random() > 0.45 ? def.expression : "normal";
+        activeAgentMood = eyeExpression === "normal" ? "normal" : moodName;
+        updateAgentMoodLabels(eyeExpression === "normal" ? "IDLE · BLINK" : def.badge);
+      }
+      if (agentActionNote) agentActionNote.textContent = agentAutoEnabled ? "Auto Agent" : "Synced";
+      syncFirmwareSpeed();
+      updateStopButton();
+      requestDraw();
+    }
+
+    function setAgentAutoEnabled(next) {
+      agentAutoEnabled = next;
+      if (agentAutoToggle) {
+        agentAutoToggle.textContent = next ? "Active" : "Off";
+        agentAutoToggle.classList.toggle("is-on", next);
+        agentAutoToggle.setAttribute("aria-pressed", String(next));
+      }
+      if (overlayAutoBtn) {
+        overlayAutoBtn.textContent = next ? "Auto Agent: On" : "Auto Agent: Off";
+        overlayAutoBtn.classList.toggle("is-active", next);
+      }
+      if (agentActionNote) agentActionNote.textContent = next ? "Auto Agent" : "Synced";
+      clearInterval(agentTimer);
+      agentTimer = null;
+      if (next) {
+        if (aliveEnabled) setAliveEnabled(false);
+        if (patrolEnabled) setPatrolEnabled(false);
+        ensureFaceLoop();
+        const triggerStep = () => {
+          if (!agentAutoEnabled || runningReaction || patrolEnabled || camTrackEnabled) return;
+          const idleSec = (performance.now() - lastUserActionAt) / 1000;
+          if (idleSec < 1.8) return;
+          const r = Math.random();
+          if (idleSec > 28 && r < 0.25) {
+            runAgentMood("sleep", true);
+          } else if (r < 0.52) {
+            const p = 52 + Math.round(Math.random() * 76);
+            const t = 74 + Math.round(Math.random() * 34);
+            eyeExpression = Math.random() > 0.65 ? "curious" : "normal";
+            updateAgentMoodLabels(eyeExpression === "curious" ? "CURIOUS · GLANCE" : "AGENT · LOOKING");
+            moveSmoothTo(p, t, 520);
+          } else {
+            const pool = ["happy", "curious", "love", "alert", "dizzy"];
+            runAgentMood(pool[Math.floor(Math.random() * pool.length)], true);
+          }
+        };
+        setTimeout(triggerStep, 450);
+        agentTimer = setInterval(triggerStep, 3100);
+      }
+      updateStopButton();
     }
 
     function setAliveEnabled(next) {
@@ -1826,10 +2150,16 @@
       let lx = 1, ly = 1, rx = 1, ry = 1;
       if (eyeExpression === "happy") {
         lx = 1.12; ly = 1.14; rx = 1.12; ry = 1.14;
+      } else if (eyeExpression === "love") {
+        lx = 1.15; ly = 1.15; rx = 1.15; ry = 1.15;
       } else if (eyeExpression === "curious") {
         lx = 1.14; ly = 1.12; rx = 0.86; ry = 0.80;
       } else if (eyeExpression === "alert") {
-        lx = 1.06; ly = 1.08; rx = 1.06; ry = 1.08;
+        lx = 1.10; ly = 1.14; rx = 1.10; ry = 1.14;
+      } else if (eyeExpression === "angry") {
+        lx = 1.08; ly = 0.68; rx = 1.08; ry = 0.68;
+      } else if (eyeExpression === "dizzy") {
+        lx = 1.05; ly = 0.96; rx = 1.05; ry = 0.96;
       } else if (eyeExpression === "sleep") {
         lx = 1.06; ly = 0.16; rx = 1.06; ry = 0.16;
       }
@@ -1933,8 +2263,8 @@
         mode: orbitAction ? "orbit" : "steer",
         startX: e.clientX,
         startY: e.clientY,
-        startPan: desiredPan,
-        startTilt: desiredTilt,
+        startPan: Number(panSlider.value),
+        startTilt: Number(tiltSlider.value),
         startAz: targetAzimuth,
         startEl: targetElevation
       };
@@ -1953,9 +2283,9 @@
         viewButtons.forEach(btn => btn.classList.remove("is-active"));
         requestDraw();
       } else {
-        const nextPan = Math.max(0, Math.min(180, Math.round((pointerState.startPan + dx * 0.72) * 10) / 10));
-        const nextTilt = Math.max(60, Math.min(120, Math.round((pointerState.startTilt - dy * 0.42) * 10) / 10));
-        if (nextPan !== desiredPan || nextTilt !== desiredTilt) {
+        const nextPan = Math.max(0, Math.min(180, Math.round(pointerState.startPan + dx * 0.72)));
+        const nextTilt = Math.max(60, Math.min(120, Math.round(pointerState.startTilt - dy * 0.42)));
+        if (nextPan !== Number(panSlider.value) || nextTilt !== Number(tiltSlider.value)) {
           setAxes(nextPan, nextTilt, true);
         }
       }
@@ -2009,8 +2339,8 @@
         dx = (dx / dist) * maxR;
         dy = (dy / dist) * maxR;
       }
-      const nextPan = Math.round((90 + (dx / maxR) * 90) * 10) / 10;
-      const nextTilt = Math.round((90 - (dy / maxR) * 30) * 10) / 10;
+      const nextPan = Math.round(90 + (dx / maxR) * 90);
+      const nextTilt = Math.round(90 - (dy / maxR) * 30);
       setAxes(nextPan, nextTilt, true);
     }
 
@@ -2127,6 +2457,10 @@
         audioStream = null;
         if (audioCtx) audioCtx.close().catch(() => {});
         audioCtx = null;
+        if (agentSoundLinkBtn) {
+          agentSoundLinkBtn.textContent = "Sync Mic";
+          agentSoundLinkBtn.classList.remove("is-on");
+        }
         return;
       }
 
@@ -2148,6 +2482,10 @@
         soundToggle.textContent = "Listening";
         soundToggle.classList.add("is-on");
         soundToggle.setAttribute("aria-pressed", "true");
+        if (agentSoundLinkBtn) {
+          agentSoundLinkBtn.textContent = "Listening";
+          agentSoundLinkBtn.classList.add("is-on");
+        }
         addLog("Microphone sound reaction enabled.", "success");
 
         function pollAudio() {
@@ -2164,8 +2502,14 @@
           const now = performance.now();
           if (peak > 0.28 && now - lastSoundTrigger > 1600 && !runningReaction) {
             lastSoundTrigger = now;
-            const choices = ["happy", "curious", "nod"];
-            runReaction(choices[Math.floor(Math.random() * choices.length)]);
+            const agentVisible = faceOverlayOpen || document.getElementById("tab-agent").classList.contains("is-active");
+            if (agentVisible || agentAutoEnabled) {
+              const choices = ["happy", "alert", "curious", "love"];
+              runAgentMood(choices[Math.floor(Math.random() * choices.length)], true);
+            } else {
+              const choices = ["happy", "curious", "nod"];
+              runReaction(choices[Math.floor(Math.random() * choices.length)]);
+            }
           }
           audioRaf = requestAnimationFrame(pollAudio);
         }
@@ -2269,8 +2613,8 @@
     // --- Serial + Android WebUSB Transport ---
     function syncFirmwareSpeed() {
       if (!firmwareV2 || !isConnected) return;
-      // Keep Arduino in real-time direct mode so hardware tracks 3D UI frame-for-frame
-      sendCommand("SPEED 0");
+      const degPerSec = SPEED_DEG_MAP[motionDurationMs] || 220;
+      sendCommand(`SPEED ${degPerSec}`);
     }
 
     function markBootReady() {
@@ -2302,7 +2646,7 @@
       if (message.includes("ready v2") || message === "OK" || message.startsWith("OK M ") || message.startsWith("OK SPEED ")) {
         if (!firmwareV2) {
           firmwareV2 = true;
-          transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · 115200 · Sync v2.4`;
+          transportLabel.textContent = `${transport && transport.kind === "usb" ? "WebUSB OTG" : "Web Serial"} · Smooth v2.3`;
         }
       }
       if (isReadyBanner && isConnected) {
@@ -2318,16 +2662,12 @@
       }
       const kind = message.startsWith("OK") ? "success" : message.startsWith("ERR") ? "error" : "";
       const isStreamAck = message === "OK" || message.startsWith("OK M ") || message.startsWith("OK PAN ") || message.startsWith("OK TILT ");
-      if (!isStreamAck) {
-        addLog(`← ${message}`, kind);
-      } else if (lastLogStreamKind !== "stream") {
-        addLog(`← ${message}`, kind, "stream");
-      }
+      addLog(`← ${message}`, kind, isStreamAck ? "rx" : "");
     }
 
     async function connectWebSerial() {
       const port = await navigator.serial.requestPort();
-      const serialCfg = { baudRate: 115200, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none", bufferSize: 512 };
+      const serialCfg = { baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none", bufferSize: 1024 };
       await port.open(serialCfg);
       try {
         await port.setSignals({ dataTerminalReady: true, requestToSend: false });
@@ -2369,7 +2709,7 @@
 
       let readPromise = startReadLoop();
 
-      transportLabel.textContent = "Web Serial · 115200 · v2.4";
+      transportLabel.textContent = "Web Serial · 9600 · v2.3";
       return {
         kind: "serial",
         writeBytes: bytes => writer.write(bytes),
@@ -2440,7 +2780,7 @@
       const elapsed = performance.now() - awaitingAckSince;
       if (!probeSent && elapsed > PROBE_DELAY_MS) {
         probeSent = true;
-        const probeCmd = hasPing ? "PING" : (firmwareV2 ? "SPEED 0" : "HELP");
+        const probeCmd = hasPing ? "PING" : (firmwareV2 ? `SPEED ${SPEED_DEG_MAP[motionDurationMs] || 150}` : "HELP");
         writeQueue = writeQueue.then(() => {
           if (!transport || !isConnected || reconnecting) return;
           return writeWithTimeout(textEncoder.encode(`${probeCmd}\n`));
@@ -2458,7 +2798,8 @@
         { vendorId: 0x2A03 }, // Arduino.org CDC-ACM
         { vendorId: 0x1A86 }, // CH340 / CH341
         { vendorId: 0x10C4 }, // CP2102
-        { vendorId: 0x0403 }  // FTDI
+        { vendorId: 0x0403 }, // FTDI
+        { vendorId: 0x303A }  // Espressif ESP32-C3/S3 native USB CDC-ACM
       ];
       const device = await navigator.usb.requestDevice({ filters });
       await device.open();
@@ -2475,27 +2816,27 @@
 
       const vid = device.vendorId;
       if (vid === 0x1A86) {
-        // CH340 @ 115200 baud
+        // CH340 @ 9600 baud
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0xA1, value: 0xC29C, index: 0xB2B9 });
-        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x9A, value: 0x1312, index: 0xCC83 });
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x9A, value: 0x1312, index: 0xB282 });
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x9A, value: 0x0F2C, index: 0x0008 });
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0xA4, value: 0xFF, index: 0 });
       } else if (vid === 0x10C4) {
-        // CP2102 @ 115200 baud
+        // CP2102 @ 9600 baud
         await device.controlTransferOut({ requestType: "vendor", recipient: "interface", request: 0x00, value: 0x01, index: dataIface.interfaceNumber });
-        const baud = new Uint8Array([0x00, 0xC2, 0x01, 0x00]); // 115200 LE
+        const baud = new Uint8Array([0x80, 0x25, 0x00, 0x00]); // 9600 LE
         await device.controlTransferOut({ requestType: "vendor", recipient: "interface", request: 0x1E, value: 0, index: dataIface.interfaceNumber }, baud);
         await device.controlTransferOut({ requestType: "vendor", recipient: "interface", request: 0x07, value: 0x0303, index: dataIface.interfaceNumber });
       } else if (vid === 0x0403) {
-        // FTDI @ 115200 baud
+        // FTDI @ 9600 baud
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x00, value: 0, index: 0 });
-        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x03, value: 0x001A, index: 0 });
+        await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x03, value: 0x4138, index: 0 });
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x04, value: 0x0008, index: 0 });
         await device.controlTransferOut({ requestType: "vendor", recipient: "device", request: 0x01, value: 0x0303, index: 0 });
       } else {
-        // CDC-ACM (Official Uno) @ 115200 8N1
+        // CDC-ACM (Official Uno) @ 9600 8N1
         const ctrlIface = ifaces[0].interfaceNumber;
-        const lineCoding = new Uint8Array([0x00, 0xC2, 0x01, 0x00, 0x00, 0x00, 0x08]);
+        const lineCoding = new Uint8Array([0x80, 0x25, 0x00, 0x00, 0x00, 0x00, 0x08]);
         await device.controlTransferOut({ requestType: "class", recipient: "interface", request: 0x20, value: 0, index: ctrlIface }, lineCoding);
         await device.controlTransferOut({ requestType: "class", recipient: "interface", request: 0x22, value: 0x03, index: ctrlIface });
       }
@@ -2525,7 +2866,7 @@
         }
       })();
 
-      transportLabel.textContent = "WebUSB OTG · 115200 baud";
+      transportLabel.textContent = "WebUSB OTG · 9600 baud";
       return {
         kind: "usb",
         writeBytes: bytes => device.transferOut(outEp.endpointNumber, bytes),
@@ -2574,7 +2915,7 @@
         desiredTilt = Number(tiltSlider.value);
         setConnection(true, "Uno connected");
         beginBootGrace();
-        addLog("Connected at 115200 baud.", "success");
+        addLog("Connected at 9600 baud.", "success");
       } catch (error) {
         if (transport) {
           try { await transport.close(); } catch {}
@@ -2597,13 +2938,275 @@
           b.setAttribute("aria-selected", String(active));
         });
         tabPanels.forEach(p => p.classList.toggle("is-active", p.id === `tab-${target}`));
+        if (target === "agent") ensureFaceLoop();
       });
+    });
+
+    // --- Agent Face 2D Canvas Renderer & Touch Interactions ---
+    function drawRoundRectPath(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function drawHeart(ctx, cx, cy, size, fill) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      const s = size * 0.52;
+      ctx.moveTo(0, s * 0.7);
+      ctx.bezierCurveTo(-s * 1.4, -s * 0.25, -s * 0.9, -s * 1.3, 0, -s * 0.45);
+      ctx.bezierCurveTo(s * 0.9, -s * 1.3, s * 1.4, -s * 0.25, 0, s * 0.7);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawAgentEyesOnCanvas(canvas, now) {
+      if (!canvas || !canvas.clientWidth || !canvas.clientHeight) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+
+      // Matte OLED background + subtle pixel grid
+      ctx.fillStyle = "#141414";
+      ctx.fillRect(0, 0, w, h);
+      const step = Math.max(14, Math.round(Math.min(w, h) / 14));
+      ctx.fillStyle = "rgba(254, 245, 225, 0.045)";
+      for (let gx = step / 2; gx < w; gx += step) {
+        for (let gy = step / 2; gy < h; gy += step) {
+          ctx.fillRect(gx, gy, 1.5, 1.5);
+        }
+      }
+
+      const unit = Math.min(w * 0.52, h * 0.78);
+      const eyeW = unit * 0.44;
+      const eyeH = unit * 0.44;
+      const gap = unit * 0.72;
+      const gazeX = ((visualPan - 90) / 90) * unit * 0.28;
+      const gazeY = ((90 - visualTilt) / 30) * unit * 0.16;
+      const bounce = eyeExpression === "happy" ? Math.sin(now * 0.012) * unit * 0.045 : 0;
+
+      const cx = w / 2 + gazeX;
+      const cy = h / 2 + gazeY + bounce;
+      const eyes = getTargetEyes(now);
+      const color = eyeExpression === "angry" ? "#ED4027" : eyeExpression === "love" ? "#FF5C5C" : "#FEB31D";
+
+      [-1, 1].forEach(side => {
+        const ex = cx + side * (gap * 0.5);
+        const ey = cy;
+        const sx = side < 0 ? eyes.lx : eyes.rx;
+        const sy = side < 0 ? eyes.ly : eyes.ry;
+        const ew = eyeW * sx;
+        const eh = eyeH * sy;
+
+        ctx.save();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = unit * 0.14;
+
+        if (eyeExpression === "love" && sy > 0.35) {
+          drawHeart(ctx, ex, ey, eyeW * 1.15, "#ED4027");
+          drawHeart(ctx, ex - ew * 0.12, ey - eh * 0.14, eyeW * 0.35, "rgba(254, 245, 225, 0.32)");
+        } else if (eyeExpression === "happy" && sy > 0.35) {
+          ctx.strokeStyle = "#FEB31D";
+          ctx.lineWidth = Math.max(6, unit * 0.11);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(ex, ey + eyeH * 0.18, eyeW * 0.42, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+        } else if (eyeExpression === "dizzy") {
+          ctx.strokeStyle = "#FEB31D";
+          ctx.lineWidth = Math.max(4, unit * 0.065);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          const spin = now * 0.008 * side;
+          for (let a = 0; a < Math.PI * 4.2; a += 0.25) {
+            const rad = (a / (Math.PI * 4.2)) * eyeW * 0.46;
+            const px = ex + Math.cos(a + spin) * rad;
+            const py = ey + Math.sin(a + spin) * rad;
+            if (a === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = color;
+          drawRoundRectPath(ctx, ex - ew / 2, ey - eh / 2, ew, eh, Math.min(ew, eh) * 0.28);
+          ctx.fill();
+
+          if (sy > 0.4) {
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = "rgba(254, 245, 225, 0.32)";
+            const shine = Math.max(4, ew * 0.22);
+            drawRoundRectPath(ctx, ex - ew * 0.26, ey - eh * 0.28, shine, shine * 0.7, shine * 0.3);
+            ctx.fill();
+          }
+
+          if (eyeExpression === "angry") {
+            ctx.fillStyle = "#141414";
+            ctx.beginPath();
+            if (side < 0) {
+              ctx.moveTo(ex - ew * 0.6, ey - eh * 0.75);
+              ctx.lineTo(ex + ew * 0.6, ey - eh * 0.15);
+              ctx.lineTo(ex + ew * 0.6, ey - eh * 0.85);
+            } else {
+              ctx.moveTo(ex + ew * 0.6, ey - eh * 0.75);
+              ctx.lineTo(ex - ew * 0.6, ey - eh * 0.15);
+              ctx.lineTo(ex - ew * 0.6, ey - eh * 0.85);
+            }
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      });
+
+      // Mood floating accents
+      if (eyeExpression === "sleep") {
+        const floatY = ((now * 0.03) % (unit * 0.4));
+        ctx.fillStyle = "rgba(254, 245, 225, 0.72)";
+        ctx.font = `700 ${Math.round(unit * 0.14)}px "JetBrains Mono", monospace`;
+        ctx.fillText("Z", cx + gap * 0.65, cy - eyeH * 0.4 - floatY);
+        ctx.font = `700 ${Math.round(unit * 0.10)}px "JetBrains Mono", monospace`;
+        ctx.fillText("z", cx + gap * 0.86, cy - eyeH * 0.2 - floatY * 0.6);
+      } else if (eyeExpression === "curious") {
+        ctx.fillStyle = "#FEF5E1";
+        ctx.font = `800 ${Math.round(unit * 0.18)}px "JetBrains Mono", monospace`;
+        ctx.fillText("?", cx + gap * 0.76, cy - eyeH * 0.38);
+      }
+    }
+
+    function tickFaceLoop(now = performance.now()) {
+      faceRafId = null;
+      const agentTabActive = document.getElementById("tab-agent").classList.contains("is-active");
+      if (!agentTabActive && !faceOverlayOpen) return;
+      if (faceOverlayOpen) drawAgentEyesOnCanvas(faceOverlayCanvas, now);
+      if (agentTabActive) drawAgentEyesOnCanvas(agentFaceCanvas, now);
+      faceRafId = requestAnimationFrame(tickFaceLoop);
+    }
+
+    function ensureFaceLoop() {
+      if (faceRafId === null) {
+        faceRafId = requestAnimationFrame(tickFaceLoop);
+      }
+    }
+
+    function bindAgentCanvasPointer(canvasEl) {
+      let dragMoved = false;
+      let pId = null;
+      let downX = 0, downY = 0;
+
+      function steerFromPoint(e) {
+        const rect = canvasEl.getBoundingClientRect();
+        const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2));
+        const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height - 0.5) * 2));
+        const nextPan = Math.round(90 + nx * 62);
+        const nextTilt = Math.round(90 - ny * 26);
+        setAxes(nextPan, nextTilt, true);
+      }
+
+      canvasEl.addEventListener("pointerdown", e => {
+        markUserInteraction();
+        stopAllAutomation(false);
+        pId = e.pointerId;
+        downX = e.clientX;
+        downY = e.clientY;
+        dragMoved = false;
+        canvasEl.setPointerCapture(e.pointerId);
+      });
+
+      canvasEl.addEventListener("pointermove", e => {
+        if (pId !== e.pointerId) return;
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) {
+          dragMoved = true;
+          eyeExpression = "alert";
+          updateAgentMoodLabels("EYES · TRACKING");
+          steerFromPoint(e);
+        }
+      });
+
+      function onUp(e) {
+        if (pId !== e.pointerId) return;
+        pId = null;
+        if (!dragMoved) {
+          const now = performance.now();
+          if (now - agentLastTapAt < 340) {
+            runAgentMood("love");
+          } else {
+            steerFromPoint(e);
+            if (Math.random() > 0.5) runAgentMood("happy");
+          }
+          agentLastTapAt = now;
+        }
+      }
+      canvasEl.addEventListener("pointerup", onUp);
+      canvasEl.addEventListener("pointercancel", onUp);
+    }
+
+    bindAgentCanvasPointer(agentFaceCanvas);
+    bindAgentCanvasPointer(faceOverlayCanvas);
+
+    agentMoodButtons.forEach(btn => {
+      btn.addEventListener("click", () => runAgentMood(btn.dataset.agentMood));
+    });
+    agentAutoToggle.addEventListener("click", () => setAgentAutoEnabled(!agentAutoEnabled));
+    agentSoundLinkBtn.addEventListener("click", () => setSoundEnabled(!soundEnabled));
+
+    async function openFaceOverlay() {
+      faceOverlayOpen = true;
+      faceOverlay.classList.add("is-open");
+      faceOverlay.setAttribute("aria-hidden", "false");
+      ensureFaceLoop();
+      try {
+        if (faceOverlay.requestFullscreen) await faceOverlay.requestFullscreen();
+      } catch {}
+      try {
+        if ("wakeLock" in navigator) wakeLockSentinel = await navigator.wakeLock.request("screen");
+      } catch {}
+    }
+
+    async function closeFaceOverlay() {
+      faceOverlayOpen = false;
+      faceOverlay.classList.remove("is-open");
+      faceOverlay.setAttribute("aria-hidden", "true");
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+      } catch {}
+      try {
+        if (wakeLockSentinel) { await wakeLockSentinel.release(); wakeLockSentinel = null; }
+      } catch {}
+    }
+
+    agentFullscreenBtn.addEventListener("click", openFaceOverlay);
+    exitFullscreenBtn.addEventListener("click", closeFaceOverlay);
+    overlayAutoBtn.addEventListener("click", () => setAgentAutoEnabled(!agentAutoEnabled));
+    overlayMoodBtn.addEventListener("click", () => {
+      const keys = Object.keys(AGENT_MOODS).filter(k => k !== activeAgentMood);
+      runAgentMood(keys[Math.floor(Math.random() * keys.length)]);
+    });
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && faceOverlayOpen) {
+        faceOverlayOpen = false;
+        faceOverlay.classList.remove("is-open");
+        faceOverlay.setAttribute("aria-hidden", "true");
+      }
     });
 
     speedButtons.forEach(btn => {
       btn.addEventListener("click", () => {
         motionDurationMs = Number(btn.dataset.speed);
         speedButtons.forEach(b => b.classList.toggle("is-active", b === btn));
+        syncFirmwareSpeed();
       });
     });
 
@@ -2615,6 +3218,7 @@
     patrolToggle.addEventListener("click", () => setPatrolEnabled(!patrolEnabled));
     stopButton.addEventListener("click", () => {
       setAliveEnabled(false);
+      setAgentAutoEnabled(false);
       stopAllAutomation();
     });
 
@@ -2655,7 +3259,7 @@
         tiltSlider.value = "90";
         lastSentPan = 90;
         lastSentTilt = 90;
-        updatePreview(true);
+        updatePreview(false);
         await sendCommand("CENTER");
       }
     });
@@ -2732,7 +3336,7 @@
       compatNote.textContent = "Open this page over localhost or HTTPS to enable USB connection.";
       addLog("Secure context required: use localhost or HTTPS.", "error");
     } else if (!hasSerial && hasUsb) {
-      transportLabel.textContent = "WebUSB OTG · 115200 baud";
+      transportLabel.textContent = "WebUSB OTG · 9600 baud";
       compatNote.textContent = "Android WebUSB mode ready. Plug Arduino Uno via USB OTG cable.";
     }
 
